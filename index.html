@@ -14,10 +14,10 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <!-- Firebase Compat SDKs (Auth, Firestore, Analytics) & Razorpay Checkout -->
+  <!-- Firebase Compat SDKs (Auth & Firestore) & Razorpay Checkout -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics-compat.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
     :root {
@@ -1593,7 +1593,7 @@
       productId: "nidhi_pro_monthly",
       amountInr: 49,
       amountPaise: 4900,
-      razorpayKeyId: "" // Add your live Razorpay Key ID (rzp_live_...) when ready
+      razorpayKeyId: ""
     };
 
     const TERMS_VERSION = "v1.0-2026";
@@ -1617,7 +1617,6 @@
         }
         nidhiFirebaseAuth = firebase.auth();
         nidhiFirebaseDb = firebase.firestore();
-        try { firebase.analytics(); } catch (e) {}
         return { auth: nidhiFirebaseAuth, db: nidhiFirebaseDb };
       } catch (err) {
         console.warn("Firebase initialization skipped:", err);
@@ -1818,7 +1817,6 @@
         localStorage.setItem(LEGAL_AUDIT_LOG_KEY, JSON.stringify(list));
       } catch (e) {}
 
-      // Sync to Firebase Firestore (legal_audit_logs + nidhi_legal_consents)
       const { db } = initNidhiFirebaseBackend();
       if (db) {
         try {
@@ -1996,7 +1994,6 @@
         userAgent: navigator.userAgent || ""
       };
 
-      // 1. Save in Customer Users Backend DB
       const db = getUsersDb();
       currentUser.legalAccepted = true;
       currentUser.legalConsent = consentRecord;
@@ -2006,7 +2003,6 @@
         saveUsersDb(db);
       }
 
-      // 2. Save in Customer Personal AppState + Cloud Firestore
       appState.legalConsent = {
         accepted: true,
         termsVersion: TERMS_VERSION,
@@ -2014,8 +2010,6 @@
         language: appState.lang || preferredLang
       };
       saveState();
-
-      // 3. Append to Dedicated Backend Audit Log & Cloud Sync
       saveLegalAuditRecord(consentRecord);
 
       showToast(tr("Terms & Privacy Accepted & Stored ✓", "Terms & Privacy Accepted & Stored ✓"));
@@ -2139,21 +2133,46 @@
       loginUser(db[email]);
     }
 
+    // Handle Firebase Redirect Result on Page Load (when popup is blocked on mobile)
+    (function checkFirebaseRedirectSignIn() {
+      const { auth } = initNidhiFirebaseBackend();
+      if (!auth) return;
+      auth.getRedirectResult()
+        .then((result) => {
+          if (result && result.user) {
+            const gUser = result.user;
+            completeGoogleGmailLogin(gUser.email, gUser.displayName, gUser.uid);
+          }
+        })
+        .catch((err) => {
+          if (err && err.code) console.warn("Redirect sign-in notice:", err.code);
+        });
+    })();
+
     document.getElementById("googleLoginBtn").onclick = async () => {
       const { auth } = initNidhiFirebaseBackend();
       if (auth && window.firebase && firebase.auth) {
         try {
           const provider = new firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "select_account" });
           const result = await auth.signInWithPopup(provider);
           const gUser = result.user;
           completeGoogleGmailLogin(gUser.email, gUser.displayName, gUser.uid);
           return;
         } catch (err) {
-          // Graceful fallback if running in an unauthorized preview iframe domain
-          if (err && (err.code === "auth/unauthorized-domain" || err.code === "auth/operation-not-supported-in-this-environment" || err.code === "auth/popup-blocked")) {
-            console.warn("Firebase popup domain fallback:", err.code);
+          if (err && err.code === "auth/popup-blocked") {
+            try {
+              const provider = new firebase.auth.GoogleAuthProvider();
+              provider.setCustomParameters({ prompt: "select_account" });
+              await auth.signInWithRedirect(provider);
+              return;
+            } catch (redErr) {
+              console.warn("Firebase redirect fallback:", redErr);
+            }
           } else if (err && err.code === "auth/popup-closed-by-user") {
             return;
+          } else if (err && (err.code === "auth/unauthorized-domain" || err.code === "auth/operation-not-supported-in-this-environment")) {
+            console.warn("Firebase popup domain fallback:", err.code);
           } else {
             console.warn("Firebase Google Sign-In fallback:", err);
           }
@@ -2328,7 +2347,6 @@
       authScreen.classList.add("hidden");
       closeOnboardingWizard();
 
-      // Step 2: STRICT per-customer Terms & Conditions check (NO SKIP)
       if (!hasCustomerAcceptedLegal(currentUser, appState)) {
         appShell.classList.add("hidden");
         renderLegalScreenContent();
@@ -2337,7 +2355,6 @@
         return;
       }
 
-      // Step 3: Proceed to Dashboard (and Primary Setup popup if not yet completed)
       proceedAfterLegalAccepted();
       showToast(tr(`வரவேற்கிறோம் ${currentUser.name}!`, `Welcome ${currentUser.name}!`));
     }
@@ -2430,7 +2447,6 @@
       const isEmailFormat = rawId.includes("@") && rawId.includes(".");
       let fbUid = null;
 
-      // Authenticate via Firebase Auth when email & password (>= 6 chars) are provided
       if (auth && isEmailFormat && pass.length >= 6) {
         try {
           if (authMode === "signup") {
@@ -2595,7 +2611,6 @@
     document.getElementById("activateProBtn").onclick = async () => {
       if (!currentUser) return;
 
-      // 1. Google Play Billing TWA (when installed from Google Play Store)
       if ("getDigitalGoodsService" in navigator) {
         try {
           const service = await navigator.getDigitalGoodsService("https://play.google.com/billing");
@@ -2615,7 +2630,6 @@
         }
       }
 
-      // 2. Razorpay Web Checkout (when Razorpay Key ID is configured)
       const rzpKey = (NIDHI_PRO_BILLING_CONFIG.razorpayKeyId || "").trim();
       if (rzpKey && typeof Razorpay !== "undefined") {
         try {
@@ -2641,7 +2655,6 @@
         }
       }
 
-      // 3. Direct Activation (Preview / Demo mode)
       finalizeProSubscriptionActivation("Direct Pro Activation", "nidhi_pro_active");
     };
 
@@ -3729,16 +3742,16 @@
         );
       } else if (action === "addHolding") {
         openModal(
-          "🌐 Add Holding (Indian / Foreign)",
+          "🌐 Add Holding (Stocks / ETFs / MF)",
           `
           <div class="grid grid-cols-2 gap-2">
             <div><label class="text-xs font-bold">Market</label><select id="mHoldMkt"><option value="indian">🇮🇳 Indian</option><option value="foreign">🌍 Foreign</option></select></div>
             <div><label class="text-xs font-bold">Category</label><select id="mHoldCat"><option value="stocks">Stocks</option><option value="etfs">ETFs</option><option value="mf">Mutual Funds</option></select></div>
           </div>
-          <div><label class="text-xs font-bold">Asset Name</label><input id="mHoldName" type="text" placeholder="e.g., NIFTYBEES / TCS / S&P 500 ETF" /></div>
+          <div><label class="text-xs font-bold">Asset Name</label><input id="mHoldName" type="text" placeholder="e.g., NIFTYBEES / TCS / VOO" /></div>
           <div class="grid grid-cols-2 gap-2">
-            <div><label class="text-xs font-bold">Invested (₹)</label><input id="mHoldInv" type="number" placeholder="25000" /></div>
-            <div><label class="text-xs font-bold">Current Value (₹)</label><input id="mHoldCur" type="number" placeholder="28500" /></div>
+            <div><label class="text-xs font-bold">Invested (₹)</label><input id="mHoldInv" type="number" placeholder="10000" /></div>
+            <div><label class="text-xs font-bold">Current Value (₹)</label><input id="mHoldCur" type="number" placeholder="11500" /></div>
           </div>
           `,
           () => {
@@ -3759,16 +3772,16 @@
         );
       } else if (action === "addSip") {
         openModal(
-          "📈 Add My SIP (Daily / Weekly / Monthly)",
+          "📈 Add SIP (Daily / Weekly / Monthly)",
           `
-          <div><label class="text-xs font-bold">SIP Fund / ETF Name</label><input id="mSipName" type="text" placeholder="e.g., Nifty 50 Index / Parag Parikh Flexi Cap" /></div>
+          <div><label class="text-xs font-bold">SIP Fund / Asset Name</label><input id="mSipName" type="text" placeholder="e.g., Nifty 50 Index / Parag Parikh Flexi" /></div>
           <div class="grid grid-cols-2 gap-2">
             <div><label class="text-xs font-bold">Frequency</label><select id="mSipFreq"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option></select></div>
-            <div><label class="text-xs font-bold">Installment (₹)</label><input id="mSipAmt" type="number" placeholder="2000" /></div>
+            <div><label class="text-xs font-bold">SIP Amount (₹)</label><input id="mSipAmt" type="number" placeholder="1000" /></div>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <div><label class="text-xs font-bold">Total Invested (₹)</label><input id="mSipInv" type="number" placeholder="24000" /></div>
-            <div><label class="text-xs font-bold">Current Value (₹)</label><input id="mSipCur" type="number" placeholder="27500" /></div>
+            <div><label class="text-xs font-bold">Total Invested (₹)</label><input id="mSipInv" type="number" placeholder="12000" /></div>
+            <div><label class="text-xs font-bold">Current Value (₹)</label><input id="mSipCur" type="number" placeholder="13200" /></div>
           </div>
           `,
           () => {
@@ -3777,9 +3790,7 @@
             const amount = Number(document.getElementById("mSipAmt").value) || 0;
             const invested = Number(document.getElementById("mSipInv").value) || amount;
             const currentValue = Number(document.getElementById("mSipCur").value) || invested;
-            if (name && (amount > 0 || invested > 0)) {
-              appState.sipItems.push({ id: "sip_" + Date.now(), name, frequency, amount, invested, currentValue });
-            }
+            if (name && amount > 0) appState.sipItems.push({ id: "sip_" + Date.now(), name, frequency, amount, invested, currentValue });
             closeModal();
             saveState();
             showToast(tr("SIP சேர்க்கப்பட்டது!", "SIP added!"));
@@ -3787,11 +3798,13 @@
         );
       } else if (action === "addProfitHorizon") {
         openModal(
-          tr("Income / Profit இலக்கு சேர்க்கவும்", "Add Income / Profit Target"),
+          tr("🚀 புதிய Profit இலக்கு", "🚀 New Income / Profit Target"),
           `
-          <div><label class="text-xs font-bold">${tr("இலக்கு பெயர்", "Target Title")}</label><input id="mProfTitle" type="text" placeholder="e.g., Side Business / Dividend Profit" /></div>
-          <div><label class="text-xs font-bold">Target Profit (₹)</label><input id="mProfTgt" type="number" placeholder="25000" /></div>
-          <div><label class="text-xs font-bold">Achieved (₹)</label><input id="mProfAch" type="number" value="0" /></div>
+          <div><label class="text-xs font-bold">${tr("இலக்கு பெயர்", "Target Title")}</label><input id="mProfTitle" type="text" placeholder="e.g., Side Business / Consulting" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="text-xs font-bold">Target Profit (₹)</label><input id="mProfTgt" type="number" placeholder="50000" /></div>
+            <div><label class="text-xs font-bold">${tr("அடைந்தது (₹)", "Achieved (₹)")}</label><input id="mProfAch" type="number" value="0" /></div>
+          </div>
           `,
           () => {
             const title = document.getElementById("mProfTitle").value.trim();
@@ -3800,168 +3813,94 @@
             if (title && target > 0) appState.profitHorizons.push({ id: "prof_" + Date.now(), title, target, achieved });
             closeModal();
             saveState();
+            showToast(tr("Profit இலக்கு சேர்க்கப்பட்டது!", "Profit target added!"));
           }
         );
       } else if (action === "setOneYearTarget") {
         openModal(
-          "📅 Set 1-Year Stage-1 & 5-Year Target",
+          "📅 1-Year Stage-1 & 5-Year Wealth Target",
           `
-          <div><label class="text-xs font-bold">1-Year Stage-1 Target (₹)</label><input id="mStage1Target" type="number" value="${appState.oneYearTarget || 2000000}" /></div>
-          <div><label class="text-xs font-bold">5-Year Full Wealth Target (₹)</label><input id="mFiveYrTarget" type="number" value="${appState.goal2030Target || 10000000}" /></div>
+          <div><label class="text-xs font-bold">1-Year Stage-1 Target (₹)</label><input id="mStage1Amt" type="number" value="${appState.oneYearTarget || 2000000}" /></div>
+          <div><label class="text-xs font-bold">5-Year Full Wealth Target (₹)</label><input id="mFullFiAmt" type="number" value="${appState.goal2030Target || 10000000}" /></div>
           `,
           () => {
-            appState.oneYearTarget = Math.max(10000, Number(document.getElementById("mStage1Target").value) || 2000000);
-            appState.goal2030Target = Math.max(10000, Number(document.getElementById("mFiveYrTarget").value) || 10000000);
+            appState.oneYearTarget = Math.max(10000, Number(document.getElementById("mStage1Amt").value) || 2000000);
+            appState.goal2030Target = Math.max(10000, Number(document.getElementById("mFullFiAmt").value) || 10000000);
             closeModal();
             saveState();
-            showToast(tr("இலக்குத் தொகை புதுப்பிக்கப்பட்டது!", "Target amounts updated!"));
+            showToast(tr("இலக்குகள் அப்டேட் செய்யப்பட்டன!", "Wealth targets updated!"));
           }
         );
       }
     }
 
     // =========================================================================
-    // EVENT WIRING & DELEGATION
+    // OVERALL AI BLUEPRINT REPORT & PDF DOWNLOAD (PRO FEATURE)
     // =========================================================================
-    document.getElementById("themeToggleBtn").onclick = () => {
-      appState.theme = appState.theme === "dark" ? "light" : "dark";
-      saveState();
-    };
-
-    document.getElementById("langToggleBtn").onclick = () => {
-      appState.lang = appState.lang === "ta" ? "en" : "ta";
-      preferredLang = appState.lang;
-      localStorage.setItem(GLOBAL_LANG_KEY, preferredLang);
-      saveState();
-      showToast(appState.lang === "en" ? "Language switched to English" : "மொழி தமிழாக மாற்றப்பட்டது");
-    };
-
-    document.getElementById("editOverviewBtn").onclick = () => {
+    function generateOverallAiOverviewReportHtml() {
       const agg = getAggregates();
-      const ov = appState.manualOverview || {};
-      openModal(
-        tr("Portfolio Overview திருத்து", "Edit Portfolio Overview"),
-        `
-        <label class="flex items-center gap-2 font-bold"><input id="mOvEn" type="checkbox" ${ov.enabled ? "checked" : ""} class="!w-4 !h-4" /><span>${tr("Custom மதிப்புகளைப் பயன்படுத்து", "Use Custom Override Values")}</span></label>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="text-xs font-bold">Net Balance (₹)</label><input id="mOvBal" type="number" value="${ov.enabled ? ov.balance : agg.dispBal}" /></div>
-          <div><label class="text-xs font-bold">Income (₹)</label><input id="mOvInc" type="number" value="${ov.enabled ? ov.income : agg.dispInc}" /></div>
-          <div><label class="text-xs font-bold">Expense (₹)</label><input id="mOvExp" type="number" value="${ov.enabled ? ov.expense : agg.dispExp}" /></div>
-          <div><label class="text-xs font-bold">Investment (₹)</label><input id="mOvInv" type="number" value="${ov.enabled ? ov.invest : agg.dispInv}" /></div>
-          <div class="col-span-2"><label class="text-xs font-bold">Debt (₹)</label><input id="mOvDebt" type="number" value="${ov.enabled ? ov.debt : agg.dispDebt}" /></div>
-        </div>
-        `,
-        () => {
-          appState.manualOverview = {
-            enabled: document.getElementById("mOvEn").checked,
-            balance: Number(document.getElementById("mOvBal").value) || 0,
-            income: Number(document.getElementById("mOvInc").value) || 0,
-            expense: Number(document.getElementById("mOvExp").value) || 0,
-            invest: Number(document.getElementById("mOvInv").value) || 0,
-            debt: Number(document.getElementById("mOvDebt").value) || 0
-          };
-          closeModal();
-          saveState();
-          showToast(tr("Overview புதுப்பிக்கப்பட்டது!", "Overview updated!"));
-        }
-      );
-    };
+      const stage1Tgt = Math.max(10000, Number(appState.oneYearTarget) || 2000000);
+      const fullFiTgt = Math.max(10000, Number(appState.goal2030Target) || 10000000);
+      const netWorth = agg.dispBal + agg.dispInv - agg.dispDebt;
+      const monthlySurplus = agg.monthHand;
+      const stage1Gap = Math.max(0, stage1Tgt - netWorth);
+      const reqMonthlyFor1Yr = Math.ceil(stage1Gap / 12);
 
-    function openOverallAiBlueprint() {
+      return `
+        <div id="overallAiBlueprintPrintable" class="space-y-2.5 text-xs leading-relaxed">
+          <div class="bg-gradient-to-r from-purple-900/90 to-indigo-900/90 border border-purple-400/40 rounded-xl p-3 text-white space-y-1">
+            <div class="text-[10px] font-black text-amber-300 uppercase">👑 Nidhi AI — Overall Financial Blueprint</div>
+            <div class="font-extrabold">Net Worth: ${formatINR(netWorth)} • Monthly Surplus: ${formatINR(monthlySurplus)} • Debt: -${formatINR(agg.dispDebt)}</div>
+          </div>
+          <div class="sub-surface p-2.5 space-y-1">
+            <div class="font-black text-emerald-400">1️⃣ ${tr("1-Year Stage-1 இலக்கு செயல் திட்டம்:", "1-Year Stage-1 Action Plan:")}</div>
+            <div>${isEn()
+              ? `• Stage-1 Target: <strong>${formatINR(stage1Tgt)}</strong> (Remaining: <strong>${formatINR(stage1Gap)}</strong>).<br>• Required Monthly Savings / SIP: <strong>${formatINR(reqMonthlyFor1Yr)} / month</strong>.`
+              : `• Stage-1 இலக்கு: <strong>${formatINR(stage1Tgt)}</strong> (மீதம்: <strong>${formatINR(stage1Gap)}</strong>).<br>• மாதந்தோறும் சேமிக்க / SIP செய்ய வேண்டிய தொகை: <strong>${formatINR(reqMonthlyFor1Yr)} / month</strong>.`}</div>
+          </div>
+          <div class="sub-surface p-2.5 space-y-1">
+            <div class="font-black text-amber-300">2️⃣ ${tr("5-Year (₹1 Crore) செல்வ வளர்ச்சி இலக்கு:", "5-Year (₹1 Crore) Wealth Compounding Goal:")}</div>
+            <div>${isEn()
+              ? `• 5-Year Full Target: <strong>${formatINR(fullFiTgt)}</strong>. Clear high-interest debt first, then allocate 50% Needs / 20% Lifestyle / 30% SIP &amp; Index ETFs.`
+              : `• 5-Year முழு இலக்கு: <strong>${formatINR(fullFiTgt)}</strong>. முதலில் கடனை அடைத்துவிட்டு, 50% அத்தியாவசியம் / 20% வாழ்க்கை முறை / 30% SIP &amp; Index ETFs-இல் முதலீடு செய்யுங்கள்.`}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById("openOverallAiOverviewBtn").onclick = () => {
       if (!isProUser()) {
-        openProUpgradeModal("AI Wealth Blueprint & PDF Roadmap");
+        openProUpgradeModal("AI Wealth Blueprint & PDF Report");
         return;
       }
-      const agg = getAggregates();
-      const s1 = Number(appState.oneYearTarget) || 2000000;
-      const s5 = Number(appState.goal2030Target) || 10000000;
-      const net = agg.dispBal + agg.dispInv - agg.dispDebt;
       openModal(
-        "🤖 Nidhi AI — Overall Wealth Blueprint",
-        `
-        <div class="bg-gradient-to-br from-purple-900 to-indigo-950 border border-amber-400/40 rounded-2xl p-3 text-white space-y-1">
-          <div class="text-[10px] font-black text-amber-300">POWERED BY NATRAX.AI GLOBAL</div>
-          <div class="text-sm font-black">Current Net Worth: ${formatINR(net)}</div>
-          <div class="text-[11px] text-purple-200">1Y Stage-1: ${formatINR(s1)} • 5Y Full Goal: ${formatINR(s5)}</div>
-        </div>
-        <div class="sub-surface p-3 space-y-1.5 text-xs">
-          <div class="font-black text-emerald-400">✅ 3-Step Execution Plan:</div>
-          <div>1. ${agg.dispDebt > 0 ? `Clear remaining debt (-${formatINR(agg.dispDebt)}) aggressively first.` : "Zero Debt achieved! Maintain 100% debt-free discipline."}</div>
-          <div>2. Automate Monthly SIP &amp; Compulsory Commitments so savings happen before spending.</div>
-          <div>3. Track every daily rupee in the Calendar to reach ${formatINR(s1)} in Year-1 and ${formatINR(s5)} in 5 Years.</div>
-        </div>
-        `,
-        closeModal
+        "📊 Nidhi AI Overall Overview",
+        generateOverallAiOverviewReportHtml(),
+        () => closeModal()
       );
-      document.getElementById("modalSaveBtn").textContent = "Got It ✓";
-      document.getElementById("downloadGuidePdfBtn").classList.remove("hidden");
-    }
-
-    document.getElementById("openOverallAiOverviewBtn").onclick = openOverallAiBlueprint;
-    document.getElementById("downloadGuidePdfBtn").onclick = () => {
-      if (!window.jspdf || !window.jspdf.jsPDF) {
-        showToast("PDF generator loading...");
-        return;
-      }
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const agg = getAggregates();
-      doc.setFillColor(46, 16, 101);
-      doc.rect(0, 0, 210, 32, "F");
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(16);
-      doc.text("NIDHI AI - PERSONAL WEALTH BLUEPRINT", 14, 15);
-      doc.setFontSize(9);
-      doc.setTextColor(253, 224, 71);
-      doc.text(`Powered by Natrax.AI Global | Customer: ${currentUser ? currentUser.name : "User"} | ${TODAY_INFO.full}`, 14, 23);
-
-      doc.setTextColor(20, 20, 20);
-      doc.setFontSize(11);
-      doc.text(`Net Worth: Rs.${Math.round(agg.dispBal + agg.dispInv - agg.dispDebt).toLocaleString("en-IN")}`, 14, 46);
-      doc.text(`1-Year Stage-1 Target: Rs.${Number(appState.oneYearTarget || 2000000).toLocaleString("en-IN")}`, 14, 54);
-      doc.text(`5-Year Wealth Target: Rs.${Number(appState.goal2030Target || 10000000).toLocaleString("en-IN")}`, 14, 62);
-      doc.save(`nidhi-ai-blueprint-${TODAY_INFO.full}.pdf`);
-      showToast("AI Blueprint PDF downloaded!");
+      document.getElementById("modalSaveBtn").textContent = "Done ✓";
+      const pdfBtn = document.getElementById("downloadGuidePdfBtn");
+      pdfBtn.classList.remove("hidden");
+      pdfBtn.onclick = async () => {
+        if (!window.jspdf) return;
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF("p", "mm", "a4");
+        pdf.setFontSize(14);
+        pdf.text("Nidhi AI — Personal Wealth Blueprint", 14, 18);
+        pdf.setFontSize(10);
+        pdf.text(`User: ${currentUser ? currentUser.name : "Customer"} | Date: ${TODAY_INFO.full}`, 14, 26);
+        const agg = getAggregates();
+        pdf.text(`Net Balance: Rs. ${agg.dispBal} | Invested: Rs. ${agg.dispInv} | Debt: Rs. ${agg.dispDebt}`, 14, 34);
+        pdf.text(`1-Year Stage-1 Target: Rs. ${appState.oneYearTarget} | 5-Year Target: Rs. ${appState.goal2030Target}`, 14, 42);
+        pdf.save(`nidhi-ai-blueprint-${TODAY_INFO.full}.pdf`);
+        showToast(tr("AI Blueprint PDF பதிவிறக்கம் செய்யப்பட்டது!", "AI Blueprint PDF Downloaded!"));
+      };
     };
 
-    // Calendar Navigation
-    function shiftCalendarMonth(delta) {
-      const [yStr, mStr] = (appState.selectedMonth || TODAY_INFO.ym).split("-");
-      let y = Number(yStr) || 2026;
-      let m = (Number(mStr) || 1) + delta;
-      if (m < 1) { m = 12; y -= 1; }
-      else if (m > 12) { m = 1; y += 1; }
-      appState.selectedMonth = `${y}-${String(m).padStart(2, "0")}`;
-      applyRecurringForMonth(appState.selectedMonth);
-      saveState();
-    }
-    document.getElementById("prevMonthBtn").onclick = () => shiftCalendarMonth(-1);
-    document.getElementById("nextMonthBtn").onclick = () => shiftCalendarMonth(1);
-    document.getElementById("calMonthSelect").onchange = (e) => {
-      const y = (appState.selectedMonth || TODAY_INFO.ym).split("-")[0];
-      appState.selectedMonth = `${y}-${e.target.value}`;
-      applyRecurringForMonth(appState.selectedMonth);
-      saveState();
-    };
-    document.getElementById("calYearSelect").onchange = (e) => {
-      const m = (appState.selectedMonth || TODAY_INFO.ym).split("-")[1];
-      appState.selectedMonth = `${e.target.value}-${m}`;
-      applyRecurringForMonth(appState.selectedMonth);
-      saveState();
-    };
-    document.getElementById("clearSelectedDayBtn").onclick = () => {
-      const key = `${appState.selectedMonth}-${String(appState.selectedDay).padStart(2, "0")}`;
-      delete appState.dayLogs[key];
-      const bucket = getMonthBucket(appState, appState.selectedMonth);
-      bucket.income = bucket.income.filter((x) => !(x.date === key && x.fromDayLog));
-      bucket.expense = bucket.expense.filter((x) => !(x.date === key && x.fromDayLog));
-      saveState();
-      showToast(tr("தேதி பதிவு அழிக்கப்பட்டது", "Day log cleared"));
-    };
-
-    // Unified Delegated Click Handler
-    document.addEventListener("click", (e) => {
+    // =========================================================================
+    // EVENT DELEGATION & CONTROLS
+    // =========================================================================
+    document.body.addEventListener("click", (e) => {
       const quickUserBtn = e.target.closest("[data-quick-user]");
       if (quickUserBtn) {
         const uid = quickUserBtn.getAttribute("data-quick-user");
@@ -3976,86 +3915,133 @@
         return;
       }
 
-      const actionBtn = e.target.closest("[data-action]");
-      if (actionBtn) {
-        handleQuickAction(actionBtn.getAttribute("data-action"));
+      const actBtn = e.target.closest("[data-action]");
+      if (actBtn) {
+        handleQuickAction(actBtn.getAttribute("data-action"));
         return;
       }
 
-      const toggleBtn = e.target.closest("[data-toggle-box]");
-      if (toggleBtn) {
-        const targetId = toggleBtn.getAttribute("data-toggle-box");
-        const box = document.getElementById(targetId);
-        if (box) {
-          const isHidden = box.classList.toggle("hidden");
-          toggleBtn.textContent = isHidden ? "▸" : "▾";
+      const toggleBoxBtn = e.target.closest("[data-toggle-box]");
+      if (toggleBoxBtn) {
+        const boxId = toggleBoxBtn.getAttribute("data-toggle-box");
+        const targetBox = document.getElementById(boxId);
+        if (targetBox) {
+          const isHidden = targetBox.classList.toggle("hidden");
+          toggleBoxBtn.textContent = isHidden ? "▸" : "▾";
         }
         return;
       }
 
       const navBtn = e.target.closest("[data-nav]");
       if (navBtn) {
-        const secId = navBtn.getAttribute("data-nav");
-        if (secId === "sec-holdings" && !isProUser()) {
-          openProUpgradeModal("My Holdings & SIP Investments");
-          return;
-        }
-        const el = document.getElementById(secId);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        const targetEl = document.getElementById(navBtn.getAttribute("data-nav"));
+        if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
 
-      const commitTab = e.target.closest("[data-commit-tab]");
-      if (commitTab) {
-        const tab = commitTab.getAttribute("data-commit-tab");
-        if ((tab === "mid" || tab === "long") && !isProUser()) {
-          openProUpgradeModal("Mid-Term & Long-Term Goals");
-          return;
-        }
-        appState.activeCommitTab = tab;
+      const holdMktBtn = e.target.closest("[data-hold-mkt]");
+      if (holdMktBtn) {
+        appState.activeHoldMarket = holdMktBtn.getAttribute("data-hold-mkt");
         saveState();
         return;
       }
 
-      const holdMkt = e.target.closest("[data-hold-mkt]");
-      if (holdMkt) {
-        appState.activeHoldMarket = holdMkt.getAttribute("data-hold-mkt");
-        saveState();
-        return;
-      }
-
-      const holdCat = e.target.closest("[data-hold-cat]");
-      if (holdCat) {
-        appState.activeHoldCat = holdCat.getAttribute("data-hold-cat");
+      const holdCatBtn = e.target.closest("[data-hold-cat]");
+      if (holdCatBtn) {
+        appState.activeHoldCat = holdCatBtn.getAttribute("data-hold-cat");
         saveState();
         return;
       }
 
       const delInc = e.target.closest("[data-del-inc]");
       if (delInc) {
+        const id = delInc.getAttribute("data-del-inc");
         const b = getMonthBucket(appState, appState.selectedMonth);
-        b.income = b.income.filter((x) => x.id !== delInc.getAttribute("data-del-inc"));
+        b.income = b.income.filter((x) => x.id !== id);
         saveState();
         return;
       }
 
       const delExp = e.target.closest("[data-del-exp]");
       if (delExp) {
+        const id = delExp.getAttribute("data-del-exp");
         const b = getMonthBucket(appState, appState.selectedMonth);
-        b.expense = b.expense.filter((x) => x.id !== delExp.getAttribute("data-del-exp"));
+        b.expense = b.expense.filter((x) => x.id !== id);
+        saveState();
+        return;
+      }
+
+      const payBill = e.target.closest("[data-pay-bill]");
+      if (payBill) {
+        const id = payBill.getAttribute("data-pay-bill");
+        const bill = (appState.bills || []).find((b) => b.id === id);
+        if (bill && !bill.paid) {
+          bill.paid = true;
+          const dateStr = `${appState.selectedMonth}-${String(appState.selectedDay).padStart(2, "0")}`;
+          getMonthBucket(appState, appState.selectedMonth).expense.push({ id: "exp_" + Date.now(), title: `Bill: ${bill.title}`, amount: Number(bill.amount) || 0, date: dateStr });
+          saveState();
+          showToast(tr("Bill செலுத்தப்பட்டது & செலவில் பதிவானது!", "Bill paid & recorded in monthly spend!"));
+        }
+        return;
+      }
+
+      const delBill = e.target.closest("[data-del-bill]");
+      if (delBill) {
+        const id = delBill.getAttribute("data-del-bill");
+        appState.bills = (appState.bills || []).filter((b) => b.id !== id);
+        saveState();
+        return;
+      }
+
+      const commitTab = e.target.closest("[data-commit-tab]");
+      if (commitTab) {
+        const targetTab = commitTab.getAttribute("data-commit-tab");
+        if ((targetTab === "mid" || targetTab === "long") && !isProUser()) {
+          openProUpgradeModal("Mid-Term & Long-Term Wealth Goals");
+          return;
+        }
+        appState.activeCommitTab = targetTab;
+        saveState();
+        return;
+      }
+
+      const topupCom = e.target.closest("[data-topup-commit]");
+      if (topupCom) {
+        const id = topupCom.getAttribute("data-topup-commit");
+        const item = (appState.commitments || []).find((c) => c.id === id);
+        if (item) {
+          openModal(
+            `${item.title} — ${tr("சேமிப்பு சேர்", "Add Savings")}`,
+            `<div><label class="text-xs font-bold">${tr("தொகை (₹)", "Amount (₹)")}</label><input id="mTopupAmt" type="number" placeholder="1000" /></div>`,
+            () => {
+              const amt = Number(document.getElementById("mTopupAmt").value) || 0;
+              if (amt > 0) item.saved = (Number(item.saved) || 0) + amt;
+              closeModal();
+              saveState();
+              showToast(tr("சேமிப்பு சேர்க்கப்பட்டது!", "Savings added!"));
+            }
+          );
+        }
+        return;
+      }
+
+      const delCom = e.target.closest("[data-del-commit]");
+      if (delCom) {
+        const id = delCom.getAttribute("data-del-commit");
+        appState.commitments = (appState.commitments || []).filter((c) => c.id !== id);
         saveState();
         return;
       }
 
       const fundComp = e.target.closest("[data-fund-comp]");
       if (fundComp) {
+        const id = fundComp.getAttribute("data-fund-comp");
         const b = getMonthBucket(appState, appState.selectedMonth);
-        const item = b.compulsory.find((c) => c.id === fundComp.getAttribute("data-fund-comp"));
+        const item = (b.compulsory || []).find((c) => c.id === id);
         if (item) {
-          item.covered = item.required;
-          b.expense.push({ id: "exp_" + Date.now(), title: item.title + " (Compulsory)", amount: item.required, date: TODAY_INFO.full });
+          item.covered = Number(item.required) || 0;
           saveState();
-          showToast(tr("கட்டாயத் தேவை முடிந்தது!", "Compulsory commitment completed!"));
+          showToast(tr("கட்டாயத் தேவை முடிந்தது!", "Compulsory commitment marked done!"));
         }
         return;
       }
@@ -4064,146 +4050,132 @@
       if (delComp) {
         const id = delComp.getAttribute("data-del-comp");
         const b = getMonthBucket(appState, appState.selectedMonth);
-        const target = b.compulsory.find((c) => c.id === id);
-        if (target && target.recurringId) {
-          appState.recurringCompulsory = (appState.recurringCompulsory || []).filter((r) => r.id !== target.recurringId);
-        }
-        b.compulsory = b.compulsory.filter((c) => c.id !== id);
-        saveState();
-        return;
-      }
-
-      const payBill = e.target.closest("[data-pay-bill]");
-      if (payBill) {
-        const bill = (appState.bills || []).find((b) => b.id === payBill.getAttribute("data-pay-bill"));
-        if (bill && !bill.paid) {
-          bill.paid = true;
-          getMonthBucket(appState, appState.selectedMonth).expense.push({ id: "exp_" + Date.now(), title: `${bill.title} (Bill Paid)`, amount: bill.amount, date: TODAY_INFO.full });
-          saveState();
-          showToast(tr("Bill செலுத்தப்பட்டு செலவில் பதிவானது!", "Bill paid & recorded in monthly spend!"));
-        }
-        return;
-      }
-
-      const delBill = e.target.closest("[data-del-bill]");
-      if (delBill) {
-        const id = delBill.getAttribute("data-del-bill");
-        const target = (appState.bills || []).find((b) => b.id === id);
-        if (target && target.recurringId) {
-          appState.recurringBills = (appState.recurringBills || []).filter((r) => r.id !== target.recurringId);
-        }
-        appState.bills = (appState.bills || []).filter((b) => b.id !== id);
-        saveState();
-        return;
-      }
-
-      const topupCom = e.target.closest("[data-topup-commit]");
-      if (topupCom) {
-        const item = (appState.commitments || []).find((c) => c.id === topupCom.getAttribute("data-topup-commit"));
-        if (item) {
-          item.saved = Math.min(item.target, (Number(item.saved) || 0) + 1000);
-          saveState();
-          showToast("+₹1,000 saved toward goal!");
-        }
-        return;
-      }
-
-      const delCom = e.target.closest("[data-del-commit]");
-      if (delCom) {
-        appState.commitments = (appState.commitments || []).filter((c) => c.id !== delCom.getAttribute("data-del-commit"));
+        b.compulsory = (b.compulsory || []).filter((c) => c.id !== id);
         saveState();
         return;
       }
 
       const delDebt = e.target.closest("[data-del-debt]");
       if (delDebt) {
-        appState.debts = (appState.debts || []).filter((d) => d.id !== delDebt.getAttribute("data-del-debt"));
+        const id = delDebt.getAttribute("data-del-debt");
+        appState.debts = (appState.debts || []).filter((d) => d.id !== id);
         saveState();
         return;
       }
 
       const calcBtn = e.target.closest("[data-calc]");
       if (calcBtn) {
-        const key = calcBtn.getAttribute("data-calc");
-        const exprEl = document.getElementById("calcExpr");
-        const resEl = document.getElementById("calcResult");
-        if (key === "C") {
-          exprEl.textContent = "0";
-          resEl.textContent = "0";
-        } else if (key === "=") {
-          try {
-            const sanitized = exprEl.textContent.replace(/[^0-9+\-*/.]/g, "");
-            const val = Function(`"use strict"; return (${sanitized || 0})`)();
-            resEl.textContent = Number.isFinite(val) ? Math.round(val * 100) / 100 : "0";
-          } catch {
-            resEl.textContent = "Err";
-          }
-        } else {
-          exprEl.textContent = exprEl.textContent === "0" ? key : exprEl.textContent + key;
-        }
+        handleCalcKey(calcBtn.getAttribute("data-calc"));
+        return;
       }
     });
 
-    // AI Bot Chat Drawer
-    const aiBotModalBackdrop = document.getElementById("aiBotModalBackdrop");
-    document.getElementById("openAiBotBtn").onclick = () => {
-      aiBotModalBackdrop.classList.remove("hidden");
-      aiBotModalBackdrop.classList.add("flex");
-    };
-    document.getElementById("closeAiBotBtn").onclick = () => {
-      aiBotModalBackdrop.classList.add("hidden");
-      aiBotModalBackdrop.classList.remove("flex");
-    };
-
-    function appendAiReply(userQ) {
-      const feed = document.getElementById("aiChatFeed");
-      const agg = getAggregates();
-      let reply = "";
-      const q = userQ.toLowerCase();
-      if (q.includes("overview")) {
-        if (!isProUser()) {
-          reply = tr("👑 Overall AI Wealth Blueprint என்பது Nidhi AI Pro (₹49/month) வசதியாகும்.", "👑 Overall AI Wealth Blueprint is a Nidhi AI Pro (₹49/month) feature.");
-        } else {
-          reply = `📊 Net Balance: ${formatINR(agg.dispBal)} | Invest: ${formatINR(agg.dispInv)} | Debt: -${formatINR(agg.dispDebt)}.`;
-        }
-      } else if (q.includes("1cr") || q.includes("roadmap")) {
-        reply = tr(
-          `🚀 1-Year Stage-1 இலக்கு (${formatINR(appState.oneYearTarget)}) மற்றும் 5-Year ₹1 Crore இலக்கை அடைய மாதாந்திர கையிருப்பில் 30% முதலீடு செய்யுங்கள்.`,
-          `🚀 Invest 30% of your monthly surplus systematically to achieve your 1-Year Stage-1 (${formatINR(appState.oneYearTarget)}) and 5-Year ₹1 Crore targets.`
-        );
-      } else if (q.includes("cut") || q.includes("expense")) {
-        reply = tr(
-          `✂️ உங்கள் மாதச் செலவு ${formatINR(agg.monthExpense)}. தேவையற்ற செலவுகளில் 15% குறைத்தால் ஆண்டுக்கு ${formatINR(agg.monthExpense * 0.15 * 12)} கூடுதலாகச் சேமிக்கலாம்!`,
-          `✂️ Your monthly spend is ${formatINR(agg.monthExpense)}. Trimming 15% from discretionary expenses saves an extra ${formatINR(agg.monthExpense * 0.15 * 12)} per year!`
-        );
-      } else if (q.includes("debt")) {
-        reply = agg.dispDebt > 0
-          ? tr(`💳 மொத்த கடன் -${formatINR(agg.dispDebt)}. சிறிய கடனை முதலில் முடித்து Snowball முறையில் கடனில்லா நிலையை அடையுங்கள்.`, `💳 Total debt is -${formatINR(agg.dispDebt)}. Clear your smallest debt first using the Debt Snowball method.`)
-          : tr("🎉 உங்களுக்கு எந்தக் கடனும் இல்லை! 100% செல்வ வளர்ச்சியில் கவனம் செலுத்துங்கள்.", "🎉 You have zero active debts! Focus 100% on wealth compounding.");
-      } else {
-        reply = tr(
-          `🤖 உங்கள் தற்போதைய மாத வரவு ${formatINR(agg.monthIncome)} மற்றும் செலவு ${formatINR(agg.monthExpense)}.`,
-          `🤖 Your current monthly income is ${formatINR(agg.monthIncome)} and spend is ${formatINR(agg.monthExpense)}.`
-        );
+    // Calculator
+    let calcBuffer = "";
+    function handleCalcKey(key) {
+      const exprEl = document.getElementById("calcExpr");
+      const resEl = document.getElementById("calcResult");
+      if (key === "C") {
+        calcBuffer = "";
+        exprEl.textContent = "0";
+        resEl.textContent = "0";
+        return;
       }
-      feed.innerHTML += `<div class="bg-purple-600/20 rounded-xl p-2 text-right font-bold">${escapeHtml(userQ)}</div><div class="sub-surface p-2.5">${reply}</div>`;
-      feed.scrollTop = feed.scrollHeight;
+      if (key === "=") {
+        try {
+          const sanitized = calcBuffer.replace(/[^0-9+\-*/.()]/g, "");
+          if (!sanitized) return;
+          const val = Function(`"use strict"; return (${sanitized})`)();
+          resEl.textContent = Number.isFinite(val) ? Math.round(val * 100) / 100 : "Error";
+        } catch {
+          resEl.textContent = "Error";
+        }
+        return;
+      }
+      calcBuffer += key;
+      exprEl.textContent = calcBuffer;
     }
 
-    document.querySelectorAll(".ai-chip").forEach((chip) => {
-      chip.onclick = () => appendAiReply(chip.textContent);
-    });
-    document.getElementById("aiChatForm").onsubmit = (e) => {
-      e.preventDefault();
-      const inp = document.getElementById("aiChatInput");
-      const val = inp.value.trim();
-      if (!val) return;
-      inp.value = "";
-      appendAiReply(val);
+    // Calendar Month Controls
+    function shiftMonth(delta) {
+      const [y, m] = (appState.selectedMonth || TODAY_INFO.ym).split("-").map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      appState.selectedMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      applyRecurringForMonth(appState.selectedMonth);
+      saveState();
+    }
+
+    document.getElementById("prevMonthBtn").onclick = () => shiftMonth(-1);
+    document.getElementById("nextMonthBtn").onclick = () => shiftMonth(1);
+    document.getElementById("calMonthSelect").onchange = (e) => {
+      const y = (appState.selectedMonth || TODAY_INFO.ym).split("-")[0];
+      appState.selectedMonth = `${y}-${e.target.value}`;
+      applyRecurringForMonth(appState.selectedMonth);
+      saveState();
+    };
+    document.getElementById("calYearSelect").onchange = (e) => {
+      const m = (appState.selectedMonth || TODAY_INFO.ym).split("-")[1];
+      appState.selectedMonth = `${e.target.value}-${m}`;
+      applyRecurringForMonth(appState.selectedMonth);
+      saveState();
     };
 
-    // Customer Profile, Three-Dot Menu & Subscription Modal
+    document.getElementById("clearSelectedDayBtn").onclick = () => {
+      const key = `${appState.selectedMonth}-${String(appState.selectedDay).padStart(2, "0")}`;
+      delete appState.dayLogs[key];
+      saveState();
+      showToast(tr("இந்த நாளின் பதிவு நீக்கப்பட்டது", "Selected day log cleared"));
+    };
+
+    // Edit Overview
+    document.getElementById("editOverviewBtn").onclick = () => {
+      const agg = getAggregates();
+      openModal(
+        tr("Portfolio Overview திருத்து", "Edit Portfolio Overview"),
+        `
+        <label class="flex items-center gap-2 font-bold cursor-pointer"><input id="mOvEnable" type="checkbox" ${appState.manualOverview.enabled ? "checked" : ""} class="!w-4 !h-4" /><span>${tr("Manual Values பயன்படுத்து", "Use Manual Override Values")}</span></label>
+        <div><label class="text-xs font-bold">Net Balance (₹)</label><input id="mOvBal" type="number" value="${agg.dispBal}" /></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-xs font-bold">${tr("வருமானம் (₹)", "Income (₹)")}</label><input id="mOvInc" type="number" value="${agg.dispInc}" /></div>
+          <div><label class="text-xs font-bold">${tr("செலவு (₹)", "Expense (₹)")}</label><input id="mOvExp" type="number" value="${agg.dispExp}" /></div>
+          <div><label class="text-xs font-bold">${tr("முதலீடு (₹)", "Invest (₹)")}</label><input id="mOvInv" type="number" value="${agg.dispInv}" /></div>
+          <div><label class="text-xs font-bold">${tr("கடன் (₹)", "Debt (₹)")}</label><input id="mOvDebt" type="number" value="${agg.dispDebt}" /></div>
+        </div>
+        `,
+        () => {
+          appState.manualOverview = {
+            enabled: document.getElementById("mOvEnable").checked,
+            balance: Number(document.getElementById("mOvBal").value) || 0,
+            income: Number(document.getElementById("mOvInc").value) || 0,
+            expense: Number(document.getElementById("mOvExp").value) || 0,
+            invest: Number(document.getElementById("mOvInv").value) || 0,
+            debt: Number(document.getElementById("mOvDebt").value) || 0
+          };
+          closeModal();
+          saveState();
+          showToast(tr("Overview அப்டேட் ஆனது!", "Overview updated!"));
+        }
+      );
+    };
+
+    // Theme & Language Toggles
+    document.getElementById("themeToggleBtn").onclick = () => {
+      appState.theme = appState.theme === "dark" ? "light" : "dark";
+      saveState();
+    };
+    document.getElementById("langToggleBtn").onclick = () => {
+      appState.lang = appState.lang === "ta" ? "en" : "ta";
+      preferredLang = appState.lang;
+      localStorage.setItem(GLOBAL_LANG_KEY, preferredLang);
+      saveState();
+    };
+
+    // Profile, Three-Dot Account Menu & Plan Management Modal
     const profileModalBackdrop = document.getElementById("profileModalBackdrop");
+    function closeProfileModal() {
+      profileModalBackdrop.classList.add("hidden");
+      profileModalBackdrop.classList.remove("flex");
+    }
 
     function openCustomerMenuModal() {
       if (currentUser) {
@@ -4212,9 +4184,9 @@
         document.getElementById("profileAccountEmail").textContent = currentUser.email;
         document.getElementById("editCustomerNameInput").value = currentUser.name;
 
-        const modalAv = document.getElementById("modalProfileAvatar");
-        if (modalAv) {
-          modalAv.innerHTML = appState.avatarDataUrl
+        const modalAvatar = document.getElementById("modalProfileAvatar");
+        if (modalAvatar) {
+          modalAvatar.innerHTML = appState.avatarDataUrl
             ? `<img src="${appState.avatarDataUrl}" alt="User" class="w-full h-full object-cover" />`
             : escapeHtml((currentUser.name || "U").charAt(0).toUpperCase());
         }
@@ -4222,40 +4194,42 @@
         const planChip = document.getElementById("modalCurrentPlanChip");
         const planTitle = document.getElementById("subPlanTitle");
         const planPrice = document.getElementById("subPlanPrice");
-        const planSummary = document.getElementById("subPlanBenefitsSummary");
+        const planBenefits = document.getElementById("subPlanBenefitsSummary");
         const planActionBtn = document.getElementById("profilePlanActionBtn");
         const legalStamp = document.getElementById("modalLegalConsentStamp");
 
+        if (legalStamp) {
+          const acceptedIso = (appState.legalConsent && appState.legalConsent.acceptedAtISO) || "";
+          const formattedTime = acceptedIso ? new Date(acceptedIso).toLocaleString("en-IN") : "Verified";
+          legalStamp.textContent = `✓ Terms (${TERMS_VERSION}) Accepted • ${formattedTime}`;
+        }
+
         if (pro) {
-          planChip.textContent = "PRO ₹49/MO";
+          planChip.textContent = "PRO MEMBER 👑";
           planChip.className = "px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex-shrink-0";
-          planTitle.textContent = "Nidhi AI Pro Membership 👑";
+          planTitle.textContent = "Nidhi AI Pro Plan";
           planPrice.textContent = "₹49 / month";
-          planSummary.textContent = "All features unlocked: My Holdings, My SIP, Debt Snowball, Compulsory Commitments & 1Cr AI Blueprint.";
-          planActionBtn.textContent = "✓ Active Pro Plan (₹49/mo) — Manage";
+          planBenefits.textContent = tr(
+            "அனைத்து Pro வசதிகளும் செயலில் உள்ளன: My Holdings, My SIP, Debt Snowball, Compulsory Repeat Monthly & 1-Cr AI Blueprint.",
+            "All Pro features unlocked: My Holdings, My SIP, Debt Snowball, Compulsory Repeat Monthly & 1-Cr AI Blueprint."
+          );
+          planActionBtn.textContent = tr("🔄 Free Plan-க்கு மாற (Downgrade to Free)", "🔄 Switch to Free Plan");
+          planActionBtn.className = "pill-btn w-full py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-black border border-white/25";
         } else {
           planChip.textContent = "FREE PLAN";
           planChip.className = "px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black border border-emerald-400/35 flex-shrink-0";
           planTitle.textContent = "Nidhi AI Free Plan";
           planPrice.textContent = "₹0 / month";
-          planSummary.textContent = "Includes Portfolio Overview, Daily Calendar, Income/Spend Summary, AI Spend Tracker & Bills.";
-          planActionBtn.textContent = "👑 Upgrade to Nidhi AI Pro @ ₹49/mo";
-        }
-
-        const acceptedTime = currentUser.legalConsent?.acceptedAtISO || appState.legalConsent?.acceptedAtISO || "";
-        if (legalStamp) {
-          legalStamp.textContent = acceptedTime
-            ? `✓ Terms (${TERMS_VERSION}) Accepted on ${new Date(acceptedTime).toLocaleString("en-IN")}`
-            : `✓ Terms (${TERMS_VERSION}) Verified`;
+          planBenefits.textContent = tr(
+            "Portfolio Overview, Daily Calendar, Income/Spend Summary, AI Spend Tracker & Bills அடங்கும்.",
+            "Includes Portfolio Overview, Daily Calendar, Income/Spend Summary, AI Spend Tracker & Bills."
+          );
+          planActionBtn.textContent = tr("👑 Nidhi AI Pro @ ₹49/mo-க்கு அப்கிரேட் செய்க", "👑 Upgrade to Nidhi AI Pro @ ₹49/mo");
+          planActionBtn.className = "pill-btn w-full py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow";
         }
       }
       profileModalBackdrop.classList.remove("hidden");
       profileModalBackdrop.classList.add("flex");
-    }
-
-    function closeProfileModal() {
-      profileModalBackdrop.classList.add("hidden");
-      profileModalBackdrop.classList.remove("flex");
     }
 
     document.getElementById("openProfileBtn").onclick = openCustomerMenuModal;
@@ -4268,10 +4242,7 @@
     document.getElementById("saveCustomerNameBtn").onclick = () => {
       if (!currentUser) return;
       const newName = document.getElementById("editCustomerNameInput").value.trim();
-      if (!newName) {
-        showToast(tr("பெயரை உள்ளிடவும்!", "Please enter a valid name!"));
-        return;
-      }
+      if (!newName) return;
       currentUser.name = newName;
       const db = getUsersDb();
       if (db[currentUser.id]) {
@@ -4280,15 +4251,24 @@
       }
       document.getElementById("profileAccountName").textContent = newName;
       saveState();
-      showToast(tr("பெயர் புதுப்பிக்கப்பட்டது! ✓", "Customer name updated! ✓"));
+      showToast(tr("பெயர் மாற்றப்பட்டது!", "Profile name updated!"));
     };
 
     document.getElementById("profilePlanActionBtn").onclick = () => {
-      closeProfileModal();
+      if (!currentUser) return;
       if (isProUser()) {
-        showToast(tr("👑 நீங்கள் ஏற்கனவே Nidhi AI Pro (₹49/mo) திட்டத்தில் உள்ளீர்கள்!", "👑 You are currently on Nidhi AI Pro (₹49/mo)!"));
+        const db = getUsersDb();
+        currentUser.isPro = false;
+        if (db[currentUser.id]) {
+          db[currentUser.id].isPro = false;
+          saveUsersDb(db);
+        }
+        closeProfileModal();
+        saveState();
+        showToast(tr("Free Plan-க்கு மாற்றப்பட்டது", "Switched to Free Plan"));
       } else {
-        openProUpgradeModal("Nidhi AI Pro Membership");
+        closeProfileModal();
+        openProUpgradeModal("Full Pro Subscription");
       }
     };
 
@@ -4298,10 +4278,12 @@
       const reader = new FileReader();
       reader.onload = () => {
         appState.avatarDataUrl = reader.result;
-        const modalAv = document.getElementById("modalProfileAvatar");
-        if (modalAv) modalAv.innerHTML = `<img src="${reader.result}" alt="User" class="w-full h-full object-cover" />`;
         saveState();
-        showToast(tr("Profile photo புதுப்பிக்கப்பட்டது!", "Profile photo updated!"));
+        const modalAvatar = document.getElementById("modalProfileAvatar");
+        if (modalAvatar) {
+          modalAvatar.innerHTML = `<img src="${appState.avatarDataUrl}" alt="User" class="w-full h-full object-cover" />`;
+        }
+        showToast(tr("புகைப்படம் சேமிக்கப்பட்டது!", "Portrait saved!"));
       };
       reader.readAsDataURL(file);
     };
@@ -4314,7 +4296,7 @@
       a.download = `nidhi-ai-backup-${TODAY_INFO.full}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("JSON backup exported!");
+      showToast(tr("JSON பேக்கப் பதிவிறக்கம் செய்யப்பட்டது!", "JSON backup exported!"));
     };
 
     document.getElementById("importJsonInput").onchange = (e) => {
@@ -4323,13 +4305,13 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const parsed = JSON.parse(reader.result);
-          appState = { ...createDefaultState(), ...parsed };
+          const imported = JSON.parse(reader.result);
+          appState = { ...createDefaultState(), ...imported };
           saveState();
           closeProfileModal();
-          showToast("Backup restored successfully!");
+          showToast(tr("தரவுகள் மீட்டமைக்கப்பட்டன!", "Data restored successfully!"));
         } catch {
-          showToast("Invalid JSON file");
+          showToast(tr("தவறான JSON கோப்பு", "Invalid JSON file"));
         }
       };
       reader.readAsText(file);
@@ -4338,87 +4320,134 @@
     document.getElementById("downloadPdfBtn").onclick = async () => {
       if (!isProUser()) {
         closeProfileModal();
-        openProUpgradeModal("Download Full Portfolio PDF Report");
+        openProUpgradeModal("Full Dashboard PDF Export");
         return;
       }
       closeProfileModal();
       const target = document.getElementById("dashboardCaptureRoot");
-      if (!target || typeof html2canvas === "undefined" || !window.jspdf) {
-        showToast("PDF engine unavailable");
-        return;
-      }
-      showToast("Generating PDF...");
-      const canvas = await html2canvas(target, { scale: 1.5, backgroundColor: "#070510" });
+      if (!window.html2canvas || !window.jspdf) return;
+      const canvas = await html2canvas(target, { scale: 2, backgroundColor: "#070510" });
       const imgData = canvas.toDataURL("image/png");
       const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pdfW = pdf.internal.pageSize.getWidth();
-      const pdfH = (canvas.height * pdfW) / canvas.width;
-      pdf.addImage(imgData, "PNG", 0, 0, pdfW, Math.min(pdfH, 290));
+      const pdf = new jsPDF("p", "mm", "a4");
+      const w = pdf.internal.pageSize.getWidth();
+      const h = (canvas.height * w) / canvas.width;
+      pdf.addImage(imgData, "PNG", 0, 0, w, Math.min(h, 295));
       pdf.save(`nidhi-ai-report-${TODAY_INFO.full}.pdf`);
-      showToast("Portfolio PDF downloaded!");
+      showToast(tr("PDF பதிவிறக்கம் செய்யப்பட்டது!", "PDF report downloaded!"));
     };
 
-    // Chart Zoom Modal
-    const chartZoomBackdrop = document.getElementById("chartZoomBackdrop");
-    document.getElementById("closeChartZoomBtn").onclick = () => {
-      chartZoomBackdrop.classList.add("hidden");
-      chartZoomBackdrop.classList.remove("flex");
+    // AI Bot Modal
+    const aiBotModalBackdrop = document.getElementById("aiBotModalBackdrop");
+    document.getElementById("openAiBotBtn").onclick = () => {
+      aiBotModalBackdrop.classList.remove("hidden");
+      aiBotModalBackdrop.classList.add("flex");
     };
-    document.getElementById("donutChartCard").onclick = () => {
+    document.getElementById("closeAiBotBtn").onclick = () => {
+      aiBotModalBackdrop.classList.add("hidden");
+      aiBotModalBackdrop.classList.remove("flex");
+    };
+
+    function appendAiReply(userMsg, replyHtml) {
+      const feed = document.getElementById("aiChatFeed");
+      feed.innerHTML += `<div class="text-right"><span class="inline-block bg-purple-600 text-white px-3 py-1.5 rounded-2xl text-xs font-bold">${escapeHtml(userMsg)}</span></div>`;
+      feed.innerHTML += `<div class="bg-purple-600/20 border border-purple-400/30 rounded-2xl p-2.5 text-xs">${replyHtml}</div>`;
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function getAiResponse(promptType, rawQuery) {
       const agg = getAggregates();
-      document.getElementById("chartZoomTitle").textContent = "Portfolio Ratio — Full Screen View";
-      document.getElementById("chartZoomSubtitle").textContent = `Income: ${formatINR(agg.dispInc)} • Expense: ${formatINR(agg.dispExp)} • Invest: ${formatINR(agg.dispInv)} • Debt: -${formatINR(agg.dispDebt)}`;
-      document.getElementById("chartZoomStage").innerHTML = `<svg viewBox="0 0 180 180" class="w-64 h-64 overflow-visible">${document.getElementById("analyticsDonutSvg").innerHTML}</svg>`;
-      document.getElementById("chartZoomFooter").innerHTML = "";
-      chartZoomBackdrop.classList.remove("hidden");
-      chartZoomBackdrop.classList.add("flex");
-    };
-    document.getElementById("tvChartCard").onclick = () => {
-      if (!isProUser()) {
-        openProUpgradeModal("1-Year & 5-Year Trajectory Graph");
-        return;
+      if (promptType === "overview") {
+        if (!isProUser()) {
+          return isEn()
+            ? `👑 <strong>Overall Financial Overview</strong> is a Nidhi AI Pro (₹49/mo) feature. Upgrade to unlock your complete 1-Year &amp; 5-Year AI Blueprint!`
+            : `👑 <strong>Overall Financial Overview</strong> Nidhi AI Pro (₹49/mo) திட்டத்தில் உள்ளது. Pro-விற்கு அப்கிரேட் செய்து முழு AI Blueprint-ஐத் திறக்கவும்!`;
+        }
+        return generateOverallAiOverviewReportHtml();
       }
-      document.getElementById("chartZoomTitle").textContent = "1-Year Stage-1 & 5-Year Trajectory — Full View";
-      document.getElementById("chartZoomSubtitle").textContent = document.getElementById("tvEtaSubtitle").textContent;
-      document.getElementById("chartZoomStage").innerHTML = `<svg viewBox="0 0 360 185" class="w-full h-72 overflow-visible">${document.getElementById("tradingViewGrowthSvg").innerHTML}</svg>`;
-      document.getElementById("chartZoomFooter").innerHTML = "";
-      chartZoomBackdrop.classList.remove("hidden");
-      chartZoomBackdrop.classList.add("flex");
+      if (promptType === "1cr") {
+        return isEn()
+          ? `🚀 <strong>1-Year Stage-1 (${formatINR(appState.oneYearTarget)}) &amp; 5-Year (₹1 Cr) Plan:</strong><br>• Current Monthly Surplus: <strong>${formatINR(agg.monthHand)}</strong>.<br>• Invest 30% consistently into Index ETFs &amp; SIPs to compound toward ₹1 Crore.`
+          : `🚀 <strong>1-Year Stage-1 (${formatINR(appState.oneYearTarget)}) &amp; 5-Year (₹1 Cr) திட்டம்:</strong><br>• தற்போதைய மாத உபரி: <strong>${formatINR(agg.monthHand)}</strong>.<br>• மாத வருமானத்தில் 30% தொடர்ந்து Index ETFs &amp; SIP-இல் முதலீடு செய்தால் ₹1 Crore இலக்கை எட்டலாம்.`;
+      }
+      if (promptType === "cut") {
+        return isEn()
+          ? `✂️ <strong>Expense Optimization:</strong><br>• Current Month Spend: <strong>${formatINR(agg.monthExpense)}</strong>.<br>• Trimming discretionary shopping &amp; dining by 15% saves <strong>${formatINR(Math.round(agg.monthExpense * 0.15))}/month</strong>.`
+          : `✂️ <strong>செலவுக் குறைப்பு:</strong><br>• இந்த மாதச் செலவு: <strong>${formatINR(agg.monthExpense)}</strong>.<br>• அவசியமற்ற செலவுகளில் 15% குறைத்தால் மாதம் <strong>${formatINR(Math.round(agg.monthExpense * 0.15))}</strong> சேமிக்கலாம்.`;
+      }
+      if (promptType === "debt") {
+        return isEn()
+          ? `💳 <strong>Debt Snowball Plan:</strong><br>• Remaining Debt: <strong>-${formatINR(agg.dispDebt)}</strong>.<br>• Clear the smallest loan first, then roll its EMI into the next debt.`
+          : `💳 <strong>கடன் அடைப்புத் திட்டம்:</strong><br>• மொத்த கடன் மீதம்: <strong>-${formatINR(agg.dispDebt)}</strong>.<br>• மிகச் சிறிய கடனை முதலில் முழுமையாக அடைத்துவிட்டு அடுத்த கடனுக்கு நகருங்கள்.`;
+      }
+      return isEn()
+        ? `📊 Net Balance: <strong>${formatINR(agg.dispBal)}</strong> | Income: <strong>${formatINR(agg.dispInc)}</strong> | Expense: <strong>${formatINR(agg.dispExp)}</strong>.`
+        : `📊 நிகர கையிருப்பு: <strong>${formatINR(agg.dispBal)}</strong> | வரவு: <strong>${formatINR(agg.dispInc)}</strong> | செலவு: <strong>${formatINR(agg.dispExp)}</strong>.`;
+    }
+
+    document.querySelectorAll(".ai-chip").forEach((chip) => {
+      chip.onclick = () => {
+        const type = chip.getAttribute("data-ai-prompt");
+        appendAiReply(chip.textContent, getAiResponse(type, chip.textContent));
+      };
+    });
+
+    document.getElementById("aiChatForm").onsubmit = (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("aiChatInput");
+      const q = inp.value.trim();
+      if (!q) return;
+      inp.value = "";
+      const lower = q.toLowerCase();
+      let type = "custom";
+      if (lower.includes("overview") || lower.includes("blueprint")) type = "overview";
+      else if (lower.includes("1cr") || lower.includes("goal")) type = "1cr";
+      else if (lower.includes("cut") || lower.includes("expense")) type = "cut";
+      else if (lower.includes("debt") || lower.includes("emi")) type = "debt";
+      appendAiReply(q, getAiResponse(type, q));
     };
 
     // Live Clock
     function updateLiveClock() {
-      const el = document.getElementById("liveClockText");
-      if (!el) return;
       const now = new Date();
-      el.textContent = now.toLocaleString("en-IN", {
-        weekday: "short",
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit"
-      });
+      const el = document.getElementById("liveClockText");
+      if (el) {
+        el.textContent = now.toLocaleString("en-IN", {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+      }
     }
-    updateLiveClock();
     setInterval(updateLiveClock, 1000);
+    updateLiveClock();
 
     // =========================================================================
-    // INITIALIZATION — ALWAYS OPEN ON AUTHENTICATION SCREEN FIRST + PWA SW
+    // INITIALIZE APP (START ON AUTH SCREEN OR RESUME VALID SESSION)
     // =========================================================================
-    applyAuthScreenLanguage();
-    renderSavedAccountsQuickList();
-    authScreen.classList.remove("hidden");
-    legalGateScreen.classList.add("hidden");
-    appShell.classList.add("hidden");
+    (function bootNidhiApp() {
+      applyAuthScreenLanguage();
+      renderSavedAccountsQuickList();
+      const activeSessionId = localStorage.getItem(SESSION_KEY);
+      const db = getUsersDb();
+      if (activeSessionId && db[activeSessionId]) {
+        loginUser(db[activeSessionId]);
+      } else {
+        authScreen.classList.remove("hidden");
+        legalGateScreen.classList.add("hidden");
+        appShell.classList.add("hidden");
+      }
 
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
-    }
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+    })();
   </script>
 </body>
 </html>
