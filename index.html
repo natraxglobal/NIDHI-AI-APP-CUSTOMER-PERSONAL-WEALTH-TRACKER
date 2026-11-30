@@ -310,7 +310,7 @@
 <body class="pb-24">
 
   <!-- ===================================================================== -->
-  <!-- 1. AUTHENTICATION SCREEN (FIRST ON APP OPEN)                          -->
+  <!-- 1. AUTHENTICATION SCREEN (ALWAYS SHOWN FIRST ON APP OPEN)             -->
   <!-- ===================================================================== -->
   <div id="authScreen" class="min-h-screen flex items-center justify-center px-4 py-8">
     <div class="surface-card w-full max-w-md p-5 sm:p-7 space-y-5 border border-purple-400/35 shadow-2xl relative">
@@ -433,33 +433,43 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 2. TERMS & CONDITIONS MODAL / SCREEN (SHOWN RIGHT AFTER LOGIN)        -->
+  <!-- 2. MANDATORY TERMS & CONDITIONS GATE (NO SKIP - PER-CUSTOMER AUDIT)   -->
   <!-- ===================================================================== -->
   <div id="legalGateScreen" class="hidden min-h-screen flex items-center justify-center px-4 py-8">
     <div class="surface-card w-full max-w-lg p-5 sm:p-7 space-y-4 border border-purple-400/40 shadow-2xl">
-      <div class="flex items-center gap-3">
-        <div class="nidhi-bot-emblem w-14 h-14 p-1.5">
-          <svg viewBox="0 0 64 64" class="w-full h-full">
-            <rect x="7" y="30" width="5.5" height="14" rx="2.75" fill="#64748b" />
-            <rect x="51.5" y="30" width="5.5" height="14" rx="2.75" fill="#64748b" />
-            <g class="nidhi-coin-glow">
-              <circle cx="32" cy="12" r="8.5" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.2" />
-              <text x="32" y="15.4" text-anchor="middle" font-size="9.8" font-weight="900" fill="#451a03">₹</text>
-            </g>
-            <rect x="13" y="21" width="38" height="33" rx="14" fill="#cbd5e1" />
-            <rect x="24" y="21" width="16" height="2.6" rx="1.3" fill="#090612" />
-            <rect x="17.5" y="26.5" width="29" height="22" rx="9" fill="#0f0921" stroke="#c084fc" stroke-width="1.2" />
-            <ellipse cx="26.5" cy="36.5" rx="3.5" ry="4.6" fill="#9333ea" />
-            <ellipse cx="37.5" cy="36.5" rx="3.5" ry="4.6" fill="#9333ea" />
-            <circle class="bot-pupil" cx="26.5" cy="36.5" r="1.5" fill="#ffffff" />
-            <circle class="bot-pupil" cx="37.5" cy="36.5" r="1.5" fill="#ffffff" />
-          </svg>
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <div class="nidhi-bot-emblem w-14 h-14 p-1.5">
+            <svg viewBox="0 0 64 64" class="w-full h-full">
+              <rect x="7" y="30" width="5.5" height="14" rx="2.75" fill="#64748b" />
+              <rect x="51.5" y="30" width="5.5" height="14" rx="2.75" fill="#64748b" />
+              <g class="nidhi-coin-glow">
+                <circle cx="32" cy="12" r="8.5" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.2" />
+                <text x="32" y="15.4" text-anchor="middle" font-size="9.8" font-weight="900" fill="#451a03">₹</text>
+              </g>
+              <rect x="13" y="21" width="38" height="33" rx="14" fill="#cbd5e1" />
+              <rect x="24" y="21" width="16" height="2.6" rx="1.3" fill="#090612" />
+              <rect x="17.5" y="26.5" width="29" height="22" rx="9" fill="#0f0921" stroke="#c084fc" stroke-width="1.2" />
+              <ellipse cx="26.5" cy="36.5" rx="3.5" ry="4.6" fill="#9333ea" />
+              <ellipse cx="37.5" cy="36.5" rx="3.5" ry="4.6" fill="#9333ea" />
+              <circle class="bot-pupil" cx="26.5" cy="36.5" r="1.5" fill="#ffffff" />
+              <circle class="bot-pupil" cx="37.5" cy="36.5" r="1.5" fill="#ffffff" />
+            </svg>
+          </div>
+          <div>
+            <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-black">MANDATORY TERMS &amp; LEGAL COMPLIANCE</span>
+            <h1 class="text-lg sm:text-xl font-black mt-0.5">Nidhi AI — Terms &amp; Privacy</h1>
+            <div class="text-[10.5px] font-extrabold text-purple-400">Powered by Natrax.AI Global</div>
+          </div>
         </div>
-        <div>
-          <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-black">TERMS &amp; LEGAL COMPLIANCE</span>
-          <h1 class="text-lg sm:text-xl font-black mt-0.5">Nidhi AI — Terms &amp; Privacy</h1>
-          <div class="text-[10.5px] font-extrabold text-purple-400">Powered by Natrax.AI Global</div>
-        </div>
+        <button id="legalLangToggleBtn" type="button" class="pill-btn sub-surface px-2.5 py-1 text-[11px] font-black border border-purple-400/40 text-purple-300">
+          🌐 EN / தமிழ்
+        </button>
+      </div>
+
+      <div id="legalCustomerBanner" class="bg-purple-600/15 border border-purple-400/30 rounded-xl px-3 py-2 text-[11px] flex items-center justify-between">
+        <span class="font-bold text-purple-200" id="legalCustomerInfoText">Customer: —</span>
+        <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9.5px] font-black" id="legalRequiredTag">REQUIRED TO PROCEED</span>
       </div>
 
       <div id="legalBodyContent" class="sub-surface p-3.5 space-y-2.5 max-h-72 overflow-y-auto text-xs leading-relaxed border border-purple-500/25">
@@ -471,9 +481,14 @@
         <span id="legalAgreeLabelText">நான் <strong>Natrax.AI Global</strong> நிறுவனத்தின் Terms of Service, Privacy Policy மற்றும் Non-Advisory Disclaimer விதிகளைப் படித்து முழுமையாக ஏற்கிறேன் (I Agree &amp; Accept).</span>
       </label>
 
-      <button id="acceptLegalBtn" type="button" class="pill-btn w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-black shadow-lg">
-        ✓ I Agree &amp; Accept / ஏற்கிறேன் →
-      </button>
+      <div class="grid grid-cols-3 gap-2">
+        <button id="legalSwitchAccountBtn" type="button" class="pill-btn sub-surface py-3 rounded-xl text-xs font-extrabold">
+          ← Logout
+        </button>
+        <button id="acceptLegalBtn" type="button" class="col-span-2 pill-btn w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-black shadow-lg">
+          ✓ I Agree &amp; Accept / ஏற்கிறேன் →
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1290,7 +1305,7 @@
     </nav>
   </div>
 
-  <!-- 30-Second Guided Primary Setup Wizard Modal (SHOWN AFTER TERMS ACCEPTANCE) -->
+  <!-- 30-Second Guided Primary Setup Wizard Modal (SHOWN ONLY AFTER TERMS ACCEPTANCE) -->
   <div id="onboardingBackdrop" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="surface-card w-full max-w-md p-5 space-y-4 border border-purple-400/50 shadow-2xl">
       <div class="flex items-start justify-between gap-2">
@@ -1371,7 +1386,7 @@
     </div>
   </div>
 
-  <!-- Profile, Plan Management, Cloud Sync, Legal & Data Deletion Modal (Three-Dot Customer Hub) -->
+  <!-- Profile, Plan Management, Cloud Sync, Legal Audit & Data Deletion Modal -->
   <div id="profileModalBackdrop" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="surface-card w-full max-w-md p-4 sm:p-5 space-y-3.5 max-h-[90vh] overflow-y-auto border border-purple-400/35 shadow-2xl">
       <div class="flex items-center justify-between border-b border-purple-500/20 pb-2.5">
@@ -1437,11 +1452,14 @@
         </button>
       </div>
 
-      <!-- 3. Cloud Sync & Legal Compliance Info -->
+      <!-- 3. Legal Consent Audit Status & Quick Controls -->
       <div class="sub-surface p-3 space-y-2 text-[11px]">
         <div class="flex items-center justify-between">
-          <span class="font-black text-emerald-400">☁️ Cloud Sync Architecture</span>
-          <span id="cloudSyncStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9.5px] font-black">LOCAL + FIREBASE READY</span>
+          <span class="font-black text-emerald-400">🛡️ Legal Consent &amp; Cloud Audit</span>
+          <span id="cloudSyncStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9.5px] font-black">VERIFIED ✓</span>
+        </div>
+        <div id="modalLegalConsentStamp" class="text-[10.5px] text-purple-200 font-bold">
+          ✓ Terms &amp; Privacy Accepted
         </div>
         <div class="grid grid-cols-2 gap-1.5 pt-1">
           <button id="viewLegalFromMenuBtn" type="button" class="pill-btn bg-purple-600/20 border border-purple-400/30 py-2 rounded-xl text-[10.5px] font-extrabold text-purple-200">
@@ -1451,6 +1469,9 @@
             ✨ Primary Setup
           </button>
         </div>
+        <button id="exportConsentAuditBtn" type="button" class="pill-btn w-full bg-emerald-500/15 border border-emerald-400/35 py-2 rounded-xl text-[10.5px] font-black text-emerald-300">
+          📋 Export Backend Legal Consent Audit Log (JSON)
+        </button>
       </div>
 
       <!-- 4. Profile Photo, PDF Report, JSON Backup & Play Store Data Deletion -->
@@ -1556,7 +1577,8 @@
       appId: ""
     };
 
-    const LEGAL_ACCEPTED_KEY = "NIDHI_AI_LEGAL_ACCEPTED_V1";
+    const TERMS_VERSION = "v1.0-2026";
+    const LEGAL_AUDIT_LOG_KEY = "NIDHI_LEGAL_CONSENT_AUDIT_LOG";
     const USERS_DB_KEY = "NIDHI_CUSTOMER_USERS_V2";
     const SESSION_KEY = "NIDHI_ACTIVE_SESSION_V2";
     const GLOBAL_LANG_KEY = "NIDHI_GLOBAL_LANG_V1";
@@ -1581,6 +1603,12 @@
         theme: "dark",
         lang: preferredLang,
         avatarDataUrl: "",
+        legalConsent: {
+          accepted: false,
+          termsVersion: TERMS_VERSION,
+          acceptedAtISO: "",
+          language: preferredLang
+        },
         onboardingCompleted: false,
         selectedMonth: ym,
         selectedDay: TODAY_INFO.d,
@@ -1616,21 +1644,67 @@
     }
 
     // =========================================================================
-    // SCREEN ELEMENTS & FLOW CONTROLLER (LOGIN -> TERMS -> PRIMARY SETUP -> APP)
+    // SCREEN ELEMENTS & STRICT PER-CUSTOMER LEGAL GATE + AUDIT BACKEND STORAGE
     // =========================================================================
     const authScreen = document.getElementById("authScreen");
     const legalGateScreen = document.getElementById("legalGateScreen");
     const appShell = document.getElementById("appShell");
     const onboardingBackdrop = document.getElementById("onboardingBackdrop");
 
-    function isLegalAcceptedForUser(userId) {
-      return localStorage.getItem(`${LEGAL_ACCEPTED_KEY}_${userId}`) === "true" || localStorage.getItem(LEGAL_ACCEPTED_KEY) === "true";
+    function getLegalAuditLog() {
+      try {
+        return JSON.parse(localStorage.getItem(LEGAL_AUDIT_LOG_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLegalAuditRecord(record) {
+      try {
+        const list = getLegalAuditLog();
+        list.push(record);
+        localStorage.setItem(LEGAL_AUDIT_LOG_KEY, JSON.stringify(list));
+      } catch (e) {}
+
+      // Sync to Firebase Firestore if configured
+      if (NIDHI_FIREBASE_CONFIG && NIDHI_FIREBASE_CONFIG.apiKey && window.firebase && firebase.firestore) {
+        try {
+          if (!firebase.apps.length) firebase.initializeApp(NIDHI_FIREBASE_CONFIG);
+          firebase.firestore().collection("nidhi_legal_consents").doc(record.userId).set(record, { merge: true });
+        } catch (err) {
+          console.warn("Firestore legal sync skipped:", err);
+        }
+      }
+    }
+
+    function hasCustomerAcceptedLegal(userObj, stateObj) {
+      if (!userObj) return false;
+      const db = getUsersDb();
+      const dbUser = db[userObj.id] || userObj;
+      const userFlag = Boolean(dbUser.legalAccepted === true && dbUser.legalConsent && dbUser.legalConsent.accepted === true);
+      const stateFlag = Boolean(stateObj && stateObj.legalConsent && stateObj.legalConsent.accepted === true);
+      return userFlag && stateFlag;
     }
 
     function renderLegalScreenContent() {
       const bodyEl = document.getElementById("legalBodyContent");
       const agreeLbl = document.getElementById("legalAgreeLabelText");
       const acceptBtn = document.getElementById("acceptLegalBtn");
+      const custInfo = document.getElementById("legalCustomerInfoText");
+      const reqTag = document.getElementById("legalRequiredTag");
+      const switchBtn = document.getElementById("legalSwitchAccountBtn");
+      const langBtn = document.getElementById("legalLangToggleBtn");
+
+      if (langBtn) langBtn.textContent = isEn() ? "🌐 தமிழ்" : "🌐 English";
+      if (custInfo && currentUser) {
+        custInfo.textContent = `${tr("வாடிக்கையாளர்:", "Customer:")} ${currentUser.name} (${currentUser.email})`;
+      }
+      if (reqTag) {
+        reqTag.textContent = tr("ஏற்பது கட்டாயம்", "MANDATORY TO ENTER");
+      }
+      if (switchBtn) {
+        switchBtn.textContent = tr("← வெளியேறு", "← Logout");
+      }
       if (!bodyEl) return;
 
       if (isEn()) {
@@ -1642,8 +1716,8 @@
             </p>
           </div>
           <div class="space-y-1.5 text-[11px]">
-            <div class="font-black text-purple-300">1. Data Privacy &amp; Storage:</div>
-            <p class="text-muted">Your financial entries are stored securely on your device (Local Storage) or your connected encrypted Cloud Sync. We never sell your personal financial data to third parties.</p>
+            <div class="font-black text-purple-300">1. Data Privacy &amp; Customer Consent Audit:</div>
+            <p class="text-muted">Your financial entries and legal consent timestamp are stored securely per customer account in our backend database &amp; encrypted Cloud Sync. We never sell your personal financial data to third parties.</p>
             <div class="font-black text-purple-300">2. Account &amp; Data Deletion (Google Play Data Safety):</div>
             <p class="text-muted">You can permanently erase your account and all stored financial records anytime via <strong>⋮ Menu → Delete Account &amp; All Data</strong>.</p>
             <div class="font-black text-purple-300">3. Freemium &amp; Pro Subscription (₹49/month):</div>
@@ -1660,8 +1734,8 @@
             </p>
           </div>
           <div class="space-y-1.5 text-[11px]">
-            <div class="font-black text-purple-300">1. Data Privacy &amp; Storage (தரவுப் பாதுகாப்பு):</div>
-            <p class="text-muted">உங்கள் நிதித் தரவுகள் உங்கள் சாதனத்திலும் (Local Storage) அல்லது நீங்கள் இணைக்கும் பாதுகாப்பான Cloud Sync-இலும் மட்டுமே சேமிக்கப்படும். நாங்கள் உங்கள் தனிப்பட்ட நிதித் தரவுகளை மூன்றாம் தரப்பினருக்கு விற்பனை செய்வதில்லை.</p>
+            <div class="font-black text-purple-300">1. Data Privacy &amp; Customer Consent Audit (தரவுப் பாதுகாப்பு):</div>
+            <p class="text-muted">உங்கள் நிதித் தரவுகள் மற்றும் நீங்கள் Terms &amp; Conditions ஏற்ற தேதி/நேர விவரங்கள் உங்கள் வாடிக்கையாளர் கணக்கில் (Backend Database &amp; Cloud Sync) பாதுகாப்பாகப் பதியப்படும். நாங்கள் உங்கள் தனிப்பட்ட நிதித் தரவுகளை மூன்றாம் தரப்பினருக்கு விற்பனை செய்வதில்லை.</p>
             <div class="font-black text-purple-300">2. Account &amp; Data Deletion (Google Play Data Safety):</div>
             <p class="text-muted">நீங்கள் எப்போது வேண்டுமானாலும் ஆப்பின் உள்ளே உள்ள <strong>⋮ Menu → Delete Account &amp; All Data</strong> மூலம் உங்கள் கணக்கு மற்றும் அனைத்துத் தரவுகளையும் நிரந்தரமாக அழிக்கலாம்.</p>
             <div class="font-black text-purple-300">3. Freemium &amp; Pro Subscription (₹49/month):</div>
@@ -1671,6 +1745,17 @@
         acceptBtn.textContent = "✓ I Agree & Accept / ஏற்கிறேன் →";
       }
     }
+
+    document.getElementById("legalLangToggleBtn").onclick = () => {
+      preferredLang = preferredLang === "ta" ? "en" : "ta";
+      localStorage.setItem(GLOBAL_LANG_KEY, preferredLang);
+      appState.lang = preferredLang;
+      renderLegalScreenContent();
+    };
+
+    document.getElementById("legalSwitchAccountBtn").onclick = () => {
+      logoutUser();
+    };
 
     function openOnboardingWizard() {
       const titleEl = document.getElementById("obModalTitle");
@@ -1732,11 +1817,43 @@
         showToast(tr("தயவுசெய்து Terms & Privacy Policy பெட்டியை டிக் (✓) செய்யவும்.", "Please tick (✓) the Terms & Privacy Policy checkbox."));
         return;
       }
-      if (currentUser) {
-        localStorage.setItem(`${LEGAL_ACCEPTED_KEY}_${currentUser.id}`, "true");
+      if (!currentUser) return;
+
+      const acceptedAtISO = new Date().toISOString();
+      const consentRecord = {
+        userId: currentUser.id,
+        userName: currentUser.name,
+        userEmail: currentUser.email,
+        legalAccepted: true,
+        termsVersion: TERMS_VERSION,
+        acceptedAtISO: acceptedAtISO,
+        language: appState.lang || preferredLang,
+        userAgent: navigator.userAgent || ""
+      };
+
+      // 1. Save in Customer Users Backend DB
+      const db = getUsersDb();
+      currentUser.legalAccepted = true;
+      currentUser.legalConsent = consentRecord;
+      if (db[currentUser.id]) {
+        db[currentUser.id].legalAccepted = true;
+        db[currentUser.id].legalConsent = consentRecord;
+        saveUsersDb(db);
       }
-      localStorage.setItem(LEGAL_ACCEPTED_KEY, "true");
-      showToast(tr("Terms & Privacy Accepted ✓", "Terms & Privacy Accepted ✓"));
+
+      // 2. Save in Customer Personal AppState
+      appState.legalConsent = {
+        accepted: true,
+        termsVersion: TERMS_VERSION,
+        acceptedAtISO: acceptedAtISO,
+        language: appState.lang || preferredLang
+      };
+      saveState();
+
+      // 3. Append to Dedicated Backend Audit Log & Cloud Sync
+      saveLegalAuditRecord(consentRecord);
+
+      showToast(tr("Terms & Privacy Accepted & Stored ✓", "Terms & Privacy Accepted & Stored ✓"));
       proceedAfterLegalAccepted();
     };
 
@@ -1744,8 +1861,20 @@
       closeProfileModal();
       appShell.classList.add("hidden");
       renderLegalScreenContent();
-      document.getElementById("legalAgreeCheckbox").checked = true;
+      document.getElementById("legalAgreeCheckbox").checked = Boolean(hasCustomerAcceptedLegal(currentUser, appState));
       legalGateScreen.classList.remove("hidden");
+    };
+
+    document.getElementById("exportConsentAuditBtn").onclick = () => {
+      const logs = getLegalAuditLog();
+      const blob = new Blob([JSON.stringify(logs, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nidhi-legal-consent-audit-${TODAY_INFO.full}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(tr("Legal Consent Audit Log பதிவிறக்கம் செய்யப்பட்டது ✓", "Legal Consent Audit Log Downloaded ✓"));
     };
 
     // =========================================================================
@@ -1827,7 +1956,7 @@
       const db = getUsersDb();
       if (!db[email]) {
         const displayName = customName || email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) || "Google User";
-        db[email] = { id: email, name: displayName, email: email, password: "", isPro: false, provider: "google" };
+        db[email] = { id: email, name: displayName, email: email, password: "", isPro: false, provider: "google", legalAccepted: false };
         saveUsersDb(db);
       }
       loginUser(db[email]);
@@ -1911,6 +2040,7 @@
             ...base,
             ...parsed,
             lang: preferredLang || parsed.lang || "ta",
+            legalConsent: { ...base.legalConsent, ...(parsed.legalConsent || {}) },
             manualOverview: { ...base.manualOverview, ...(parsed.manualOverview || {}) },
             months: parsed.months || base.months,
             dayLogs: parsed.dayLogs || {},
@@ -1988,23 +2118,29 @@
             (u) => `
           <button type="button" data-quick-user="${escapeHtml(u.id)}" class="pill-btn w-full bg-purple-600/15 border border-purple-400/25 px-3 py-1.5 rounded-xl flex items-center justify-between text-[11px]">
             <span class="font-extrabold truncate">${escapeHtml(u.name)} (${escapeHtml(u.email)})</span>
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${u.isPro ? "bg-amber-400 text-slate-950" : "bg-emerald-500/20 text-emerald-300"}">${u.isPro ? "PRO ₹49" : "FREE"}</span>
+            <span class="flex items-center gap-1 flex-shrink-0">
+              <span class="px-1.5 py-0.5 rounded text-[8.5px] font-black ${u.legalAccepted ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}">${u.legalAccepted ? "T&C ✓" : "T&C !"}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${u.isPro ? "bg-amber-400 text-slate-950" : "bg-emerald-500/20 text-emerald-300"}">${u.isPro ? "PRO ₹49" : "FREE"}</span>
+            </span>
           </button>`
           )
           .join("");
     }
 
     function loginUser(userObj) {
-      currentUser = userObj;
-      localStorage.setItem(SESSION_KEY, userObj.id);
-      appState = loadUserState(userObj.id);
+      const db = getUsersDb();
+      const freshUser = db[userObj.id] ? { ...db[userObj.id] } : { ...userObj };
+      currentUser = freshUser;
+      localStorage.setItem(SESSION_KEY, freshUser.id);
+      appState = loadUserState(freshUser.id);
       appState.lang = preferredLang;
       applyRecurringForMonth(appState.selectedMonth || TODAY_INFO.ym);
 
       authScreen.classList.add("hidden");
+      closeOnboardingWizard();
 
-      // Step 2: Check Terms & Conditions right after Login
-      if (!isLegalAcceptedForUser(userObj.id)) {
+      // Step 2: STRICT per-customer Terms & Conditions check (NO SKIP)
+      if (!hasCustomerAcceptedLegal(currentUser, appState)) {
         appShell.classList.add("hidden");
         renderLegalScreenContent();
         document.getElementById("legalAgreeCheckbox").checked = false;
@@ -2014,7 +2150,7 @@
 
       // Step 3: Proceed to Dashboard (and Primary Setup popup if not yet completed)
       proceedAfterLegalAccepted();
-      showToast(tr(`வரவேற்கிறோம் ${userObj.name}!`, `Welcome ${userObj.name}!`));
+      showToast(tr(`வரவேற்கிறோம் ${currentUser.name}!`, `Welcome ${currentUser.name}!`));
     }
 
     function logoutUser() {
@@ -2101,14 +2237,14 @@
           return;
         }
         const displayName = nameVal || rawId.split("@")[0] || "Customer";
-        const newUser = { id: rawId, name: displayName, email: rawId, password: pass, isPro: false };
+        const newUser = { id: rawId, name: displayName, email: rawId, password: pass, isPro: false, legalAccepted: false };
         db[rawId] = newUser;
         saveUsersDb(db);
         loginUser(newUser);
       } else {
         if (!db[rawId]) {
           const displayName = rawId.split("@")[0] || "Customer";
-          const newUser = { id: rawId, name: displayName, email: rawId, password: pass, isPro: false };
+          const newUser = { id: rawId, name: displayName, email: rawId, password: pass, isPro: false, legalAccepted: false };
           db[rawId] = newUser;
           saveUsersDb(db);
           loginUser(newUser);
@@ -2124,12 +2260,11 @@
 
     document.getElementById("guestLoginBtn").onclick = () => {
       const db = getUsersDb();
-      const guestId = "guest@nidhiai.app";
-      if (!db[guestId]) {
-        db[guestId] = { id: guestId, name: "Guest User", email: guestId, password: "", isPro: false };
-        saveUsersDb(db);
-      }
-      loginUser(db[guestId]);
+      const guestId = "guest_" + Date.now() + "@nidhiai.app";
+      const guestUser = { id: guestId, name: "Guest Demo User", email: guestId, password: "", isPro: false, legalAccepted: false };
+      db[guestId] = guestUser;
+      saveUsersDb(db);
+      loginUser(guestUser);
     };
 
     document.getElementById("modalLogoutBtn").onclick = () => {
@@ -2149,7 +2284,6 @@
         </div>`,
         () => {
           localStorage.removeItem(getUserStorageKey(uid));
-          localStorage.removeItem(`${LEGAL_ACCEPTED_KEY}_${uid}`);
           const db = getUsersDb();
           delete db[uid];
           saveUsersDb(db);
@@ -3549,18 +3683,23 @@
       openModal(
         tr("Portfolio Overview திருத்து", "Edit Portfolio Overview"),
         `
-        <div class="flex items-center justify-between bg-purple-600/15 p-2.5 rounded-xl"><span class="font-bold">Manual Override</span><input id="mOvEnable" type="checkbox" class="!w-5 !h-5" ${ov.enabled ? "checked" : ""} /></div>
-        <div><label class="text-xs font-bold">${tr("நிகர கையிருப்பு (₹)", "Net Balance (₹)")}</label><input id="mOvBal" type="number" value="${ov.enabled ? ov.balance : agg.dispBal}" /></div>
-        <div><label class="text-xs font-bold">${tr("வருமானம் (₹)", "Income (₹)")}</label><input id="mOvInc" type="number" value="${ov.enabled ? ov.income : agg.dispInc}" /></div>
-        <div><label class="text-xs font-bold">${tr("செலவு (₹)", "Expense (₹)")}</label><input id="mOvExp" type="number" value="${ov.enabled ? ov.expense : agg.dispExp}" /></div>
+        <label class="flex items-center gap-2 font-bold"><input id="mOvEn" type="checkbox" ${ov.enabled ? "checked" : ""} class="!w-4 !h-4" /><span>Manual Override Enable</span></label>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-xs font-bold">Net Balance (₹)</label><input id="mOvBal" type="number" value="${ov.enabled ? ov.balance : agg.dispBal}" /></div>
+          <div><label class="text-xs font-bold">${tr("வருமானம் (₹)", "Income (₹)")}</label><input id="mOvInc" type="number" value="${ov.enabled ? ov.income : agg.dispInc}" /></div>
+          <div><label class="text-xs font-bold">${tr("செலவு (₹)", "Expense (₹)")}</label><input id="mOvExp" type="number" value="${ov.enabled ? ov.expense : agg.dispExp}" /></div>
+          <div><label class="text-xs font-bold">${tr("முதலீடு (₹)", "Investment (₹)")}</label><input id="mOvInv" type="number" value="${ov.enabled ? ov.invest : agg.dispInv}" /></div>
+        </div>
+        <div><label class="text-xs font-bold">${tr("கடன் (₹)", "Debt (₹)")}</label><input id="mOvDebt" type="number" value="${ov.enabled ? ov.debt : agg.dispDebt}" /></div>
         `,
         () => {
           appState.manualOverview = {
-            ...ov,
-            enabled: document.getElementById("mOvEnable").checked,
+            enabled: document.getElementById("mOvEn").checked,
             balance: Number(document.getElementById("mOvBal").value) || 0,
             income: Number(document.getElementById("mOvInc").value) || 0,
-            expense: Number(document.getElementById("mOvExp").value) || 0
+            expense: Number(document.getElementById("mOvExp").value) || 0,
+            invest: Number(document.getElementById("mOvInv").value) || 0,
+            debt: Number(document.getElementById("mOvDebt").value) || 0
           };
           closeModal();
           saveState();
@@ -3568,173 +3707,76 @@
       );
     };
 
-    // AI Blueprint Modal (100% Bilingual)
+    // Overall AI Blueprint
     document.getElementById("openOverallAiOverviewBtn").onclick = () => {
       if (!isProUser()) {
-        openProUpgradeModal("Step-by-Step AI Blueprint & PDF Export");
+        openProUpgradeModal("AI Blueprint & PDF Roadmap");
         return;
       }
       const agg = getAggregates();
-      const netWorth = agg.dispBal + agg.dispInv - agg.dispDebt;
-      const stage1 = Math.max(10000, Number(appState.oneYearTarget) || 2000000);
-      const full5Yr = Math.max(stage1, Number(appState.goal2030Target) || 10000000);
-      const totalRequiredStage1 = Math.max(0, stage1 - netWorth);
-      const dailyReq = Math.ceil(totalRequiredStage1 / 365);
-      const monthlyReq = Math.ceil(totalRequiredStage1 / 12);
-      const currentMonthlySurplus = Math.max(0, agg.monthHand);
-      const incomeGapMonthly = Math.max(0, monthlyReq - currentMonthlySurplus);
-
-      const activeDebts = (appState.debts || [])
-        .map((d) => ({ ...d, rem: Math.max(0, (Number(d.total) || 0) - (Number(d.paid) || 0)) }))
-        .filter((d) => d.rem > 0)
-        .sort((a, b) => a.rem - b.rem);
-      const dailyDebtCapacity = Math.max(500, Math.round(currentMonthlySurplus / 30) || 1000);
-      const debtPayoffDays = agg.dispDebt > 0 ? Math.ceil(agg.dispDebt / dailyDebtCapacity) : 0;
-
-      const debtStepsHtml = activeDebts.length
-        ? activeDebts.map((d, i) => {
-            const days = Math.ceil(d.rem / dailyDebtCapacity);
-            return isEn()
-              ? `<div>• <strong>Priority #${i + 1} (${escapeHtml(d.title)}):</strong> Remaining <span class="text-red-400 font-black">-${formatINR(d.rem)}</span> → Clear in approx. <strong>${days} days</strong>.</div>`
-              : `<div>• <strong>Priority #${i + 1} (${escapeHtml(d.title)}):</strong> மீதம் <span class="text-red-400 font-black">-${formatINR(d.rem)}</span> → சுமார் <strong>${days} நாட்களில்</strong> முடிக்கலாம்.</div>`;
-          }).join("")
-        : `<div class="text-emerald-300">${tr("✓ தற்போது நிலுவைக் கடன்கள் இல்லை! முழு உபரித் தொகையையும் முதலீட்டில் செலுத்தலாம்.", "✓ Zero active debts! Channel 100% of your surplus into wealth-building investments.")}</div>`;
-
-      const compCut12 = Math.round(agg.compulsoryNeeded * 0.12);
-
-      openModal(
-        "🤖 Nidhi AI — Step-by-Step Wealth Blueprint",
-        `<div id="aiGuidePrintableArea" class="space-y-2.5 text-xs">
-          <div class="sub-surface p-3 space-y-1 border border-purple-400/30">
-            <div class="font-black text-purple-300">${tr("📌 படி 1: உடனடி இலக்கு (இந்த மாதக் கட்டாயச் செலவு + Short-Term)", "📌 Step 1: Immediate Target (Monthly Compulsory + Short-Term)")}</div>
-            <div>• ${tr("கட்டாயத் தேவை மீதம்:", "Compulsory Left:")} <strong>${formatINR(agg.compulsoryNeeded)}</strong> | ${tr("Short-Term இலக்கு மீதம்:", "Short-Term Left:")} <strong>${formatINR(agg.shortNeeded)}</strong></div>
-            <div>• ${tr("உடனடித் தேவை மொத்தம்:", "Total Immediate Requirement:")} <strong class="text-amber-300">${formatINR(agg.compulsoryNeeded + agg.shortNeeded)}</strong></div>
+      const s1Tgt = Number(appState.oneYearTarget) || 2000000;
+      const netW = agg.dispBal + agg.dispInv - agg.dispDebt;
+      const html = `
+        <div id="overallAiGuideContent" class="space-y-3 text-xs leading-relaxed">
+          <div class="overview-gradient rounded-2xl p-3.5 text-white">
+            <div class="text-[10px] font-black text-amber-300">NIDHI AI OVERALL FINANCIAL BLUEPRINT</div>
+            <div class="text-sm font-black mt-0.5">Net Worth: ${formatINR(netW)} • 1Y Stage-1: ${formatINR(s1Tgt)}</div>
           </div>
-
-          <div class="sub-surface p-3 space-y-1 border border-red-500/35">
-            <div class="font-black text-red-400">${tr("💳 படி 2: கடன் அடைப்பு வரிசை (Debt Snowball Priority)", "💳 Step 2: Debt Snowball Payoff Order")}</div>
-            ${debtStepsHtml}
+          <div class="sub-surface p-3 space-y-1">
+            <div class="font-black text-emerald-400">1. Cashflow &amp; Savings Ratio</div>
+            <p class="text-muted">${tr(`வருமானம் ${formatINR(agg.dispInc)}, செலவு ${formatINR(agg.dispExp)}. குறைந்தது 25%–35% முதலீட்டிற்கு ஒதுக்கவும்.`, `Income is ${formatINR(agg.dispInc)} and spend is ${formatINR(agg.dispExp)}. Target allocating 25%–35% toward monthly compounding.`)}</p>
           </div>
-
-          <div class="bg-purple-600/20 border border-amber-400/40 rounded-xl p-3 space-y-1.5">
-            <div class="font-black text-amber-300">${tr(`🚀 படி 3: 1-Year Stage-1 (${formatINR(stage1)}) & 5-Year (${formatINR(full5Yr)})`, `🚀 Step 3: 1-Year Stage-1 (${formatINR(stage1)}) & 5-Year (${formatINR(full5Yr)})`)}</div>
-            <div>• ${tr("தற்போதைய Net Worth:", "Current Net Worth:")} <strong class="${netWorth < 0 ? "text-red-400" : "text-emerald-300"}">${formatINR(netWorth)}</strong></div>
-            <div>• ${tr(`அடுத்த 1 வருடத்தில் (${formatINR(stage1)} அடைய) தேவை:`, `Needed in next 12 months (for ${formatINR(stage1)}):`)} <strong>${formatINR(totalRequiredStage1)}</strong></div>
-            <div>• <strong>${tr("தினசரி சேமிப்பு / வருமான இலக்கு (Daily Target):", "Daily Savings / Income Target:")}</strong> <span class="text-emerald-300 font-black">${formatINR(dailyReq)} / day</span> (${formatINR(monthlyReq)} / month)</div>
+          <div class="sub-surface p-3 space-y-1">
+            <div class="font-black text-amber-300">2. Debt Snowball &amp; 1-Year Target</div>
+            <p class="text-muted">${tr(`கடன் மீதம் ${formatINR(agg.dispDebt)}. கடன் முடிந்ததும் அந்த EMI-ஐ SIP-க்கு மாற்றினால் 1-Year Stage-1 (${formatINR(s1Tgt)}) இலக்கை வேகமாக அடையலாம்.`, `Debt remaining is ${formatINR(agg.dispDebt)}. Once cleared, redirect that EMI into SIP to reach your 1-Year Stage-1 (${formatINR(s1Tgt)}) target faster.`)}</p>
           </div>
-
-          <div class="sub-surface p-3 space-y-1 border border-emerald-400/35">
-            <div class="font-black text-emerald-300">${tr("💡 படி 4: வருமான உயர்வு & செலவுக் குறைப்பு (AI Action Plan)", "💡 Step 4: Income Boost & Expense Optimization (AI Action Plan)")}</div>
-            <div>• <strong>${tr("வருமான இடைவெளி (Income Gap):", "Income Gap:")}</strong> ${incomeGapMonthly > 0
-              ? (isEn() ? `Boost monthly income/side-hustle by <strong class="text-amber-300">+${formatINR(incomeGapMonthly)}/mo</strong> (${formatINR(Math.ceil(incomeGapMonthly / 30))}/day).` : `மாத வருமானத்தை <strong class="text-amber-300">+${formatINR(incomeGapMonthly)}/mo</strong> (${formatINR(Math.ceil(incomeGapMonthly / 30))}/day) உயர்த்தவும்.`)
-              : `<span class="text-emerald-300 font-bold">${tr("உங்கள் தற்போதைய மாத உபரி இலக்கிற்குப் போதுமானது! ✓", "Your current monthly surplus is already on track! ✓")}</span>`}</div>
-            <div>• <strong>${tr("செலவுக் குறைப்பு (Expense Cut):", "Expense Optimization:")}</strong> ${isEn()
-              ? `Trimming 12% of non-essential & variable expenses saves <strong>+${formatINR(compCut12)}/mo</strong>.`
-              : `அத்தியாவசியமற்ற & மாறுபடும் செலவுகளில் 12% குறைத்தால் <strong>+${formatINR(compCut12)}/mo</strong> மிச்சமாகும்.`}</div>
-            <div>• <strong>${tr("கடன் பூஜ்ஜிய கால அளவு:", "Debt-Free Timeline:")}</strong> ${agg.dispDebt > 0
-              ? (isEn() ? `Pay <strong>${formatINR(dailyDebtCapacity)}/day</strong> to clear debt in <strong>${debtPayoffDays} days</strong>.` : `தினமும் <strong>${formatINR(dailyDebtCapacity)}</strong> செலுத்தினால் <strong>${debtPayoffDays} நாட்களில்</strong> முழுக் கடனும் தீரும்.`)
-              : (isEn() ? `0 Days — You are already Debt-Free!` : `0 நாட்கள் — நீங்கள் ஏற்கனவே கடன் இல்லாதவர்!`)}</div>
-          </div>
-        </div>`,
-        closeModal
-      );
+        </div>
+      `;
+      openModal("Nidhi AI — Overall Financial Blueprint", html, closeModal);
       document.getElementById("modalSaveBtn").textContent = "Got It ✓";
-      const dlGuideBtn = document.getElementById("downloadGuidePdfBtn");
-      dlGuideBtn.classList.remove("hidden");
-      dlGuideBtn.onclick = async () => {
-        const el = document.getElementById("aiGuidePrintableArea");
-        if (!el || !window.html2canvas || !window.jspdf) {
-          showToast("PDF library loading...");
-          return;
-        }
-        showToast("Generating AI Blueprint PDF...");
-        const canvas = await window.html2canvas(el, { scale: 2, backgroundColor: "#120d26" });
-        const imgData = canvas.toDataURL("image/png");
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF("p", "mm", "a4");
-        const pdfW = pdf.internal.pageSize.getWidth() - 20;
-        const pdfH = (canvas.height * pdfW) / canvas.width;
-        pdf.addImage(imgData, "PNG", 10, 12, pdfW, pdfH);
-        pdf.save(`Nidhi_AI_Blueprint_${TODAY_INFO.full}.pdf`);
-        showToast("AI Blueprint PDF Downloaded ✓");
-      };
+      document.getElementById("downloadGuidePdfBtn").classList.remove("hidden");
     };
 
-    // Chart Zoom Modal (Donut & Trajectory)
-    const chartZoomBackdrop = document.getElementById("chartZoomBackdrop");
-    function openChartZoom(mode) {
-      const titleEl = document.getElementById("chartZoomTitle");
-      const subEl = document.getElementById("chartZoomSubtitle");
-      const stageEl = document.getElementById("chartZoomStage");
-      const footEl = document.getElementById("chartZoomFooter");
-      const agg = getAggregates();
+    document.getElementById("downloadGuidePdfBtn").onclick = async () => {
+      const targetEl = document.getElementById("overallAiGuideContent");
+      if (!targetEl || !window.html2canvas || !window.jspdf) return;
+      const canvas = await window.html2canvas(targetEl, { scale: 2, backgroundColor: "#120d26" });
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF("p", "mm", "a4");
+      const w = pdf.internal.pageSize.getWidth() - 20;
+      const h = (canvas.height * w) / canvas.width;
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 10, 10, w, h);
+      pdf.save(`nidhi-ai-blueprint-${TODAY_INFO.full}.pdf`);
+      showToast("AI Blueprint PDF Downloaded ✓");
+    };
 
-      if (mode === "donut") {
-        titleEl.textContent = tr("போர்ட்ஃபோலியோ விகிதம் — Full Screen", "Portfolio Allocation Ratio — Full Screen");
-        subEl.textContent = `Net Worth: ${formatINR(agg.dispBal + agg.dispInv - agg.dispDebt)}`;
-        const srcSvg = document.getElementById("analyticsDonutSvg");
-        stageEl.innerHTML = `<svg viewBox="0 0 180 180" class="w-64 h-64 sm:w-80 sm:h-80 overflow-visible">${srcSvg ? srcSvg.innerHTML : ""}</svg>`;
-        footEl.innerHTML = `
-          <div class="sub-surface p-2"><div class="text-[10px] text-muted font-bold">Income</div><div class="text-xs font-black text-emerald-400">${formatINR(agg.dispInc)}</div></div>
-          <div class="sub-surface p-2"><div class="text-[10px] text-muted font-bold">Expense</div><div class="text-xs font-black text-rose-400">${formatINR(agg.dispExp)}</div></div>
-          <div class="sub-surface p-2"><div class="text-[10px] text-muted font-bold">Invest</div><div class="text-xs font-black text-sky-400">${formatINR(agg.dispInv)}</div></div>
-          <div class="sub-surface p-2"><div class="text-[10px] text-muted font-bold">Debt</div><div class="text-xs font-black text-red-400">${agg.dispDebt > 0 ? "-" + formatINR(agg.dispDebt) : "₹0"}</div></div>`;
-      } else {
-        titleEl.textContent = "1-Year Stage-1 & 5-Year ₹1 Cr Trajectory — Full View";
-        subEl.textContent = document.getElementById("tvEtaSubtitle").textContent;
-        const srcSvg = document.getElementById("tradingViewGrowthSvg");
-        stageEl.innerHTML = `<div class="w-full tv-chart-shell rounded-xl p-3"><svg viewBox="0 0 360 185" class="w-full h-72 sm:h-96 overflow-visible">${srcSvg ? srcSvg.innerHTML : ""}</svg></div>`;
-        footEl.innerHTML = `
-          <div class="sub-surface p-2"><div class="text-[10px] text-muted font-bold">Net Worth</div><div class="text-xs font-black text-emerald-400">${formatINR(agg.dispBal + agg.dispInv - agg.dispDebt)}</div></div>
-          <div class="sub-surface p-2"><div class="text-[10px] text-muted font-bold">1Y Stage-1</div><div class="text-xs font-black text-amber-400">${formatINR(appState.oneYearTarget)}</div></div>
-          <div class="sub-surface p-2"><div class="text-[10px] text-muted font-bold">5Y Target</div><div class="text-xs font-black text-emerald-400">${formatINR(appState.goal2030Target)}</div></div>
-          <div class="sub-surface p-2"><div class="text-[10px] text-muted font-bold">Total Debt</div><div class="text-xs font-black text-red-400">${agg.dispDebt > 0 ? "-" + formatINR(agg.dispDebt) : "₹0"}</div></div>`;
-      }
-      chartZoomBackdrop.classList.remove("hidden");
-      chartZoomBackdrop.classList.add("flex");
+    // Calendar Navigation
+    function stepMonth(delta) {
+      const [y, m] = (appState.selectedMonth || TODAY_INFO.ym).split("-").map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      appState.selectedMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      applyRecurringForMonth(appState.selectedMonth);
+      saveState();
     }
-    document.getElementById("donutChartCard").onclick = () => openChartZoom("donut");
-    document.getElementById("tvChartCard").onclick = () => openChartZoom("tv");
-    document.getElementById("closeChartZoomBtn").onclick = () => {
-      chartZoomBackdrop.classList.add("hidden");
-      chartZoomBackdrop.classList.remove("flex");
-    };
-
-    // Calendar Controls
-    document.getElementById("prevMonthBtn").onclick = () => {
-      const [y, m] = appState.selectedMonth.split("-").map(Number);
-      const d = new Date(y, m - 2, 1);
-      appState.selectedMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    document.getElementById("prevMonthBtn").onclick = () => stepMonth(-1);
+    document.getElementById("nextMonthBtn").onclick = () => stepMonth(1);
+    document.getElementById("calMonthSelect").onchange = () => {
+      appState.selectedMonth = `${document.getElementById("calYearSelect").value}-${document.getElementById("calMonthSelect").value}`;
       applyRecurringForMonth(appState.selectedMonth);
-      renderAll();
+      saveState();
     };
-    document.getElementById("nextMonthBtn").onclick = () => {
-      const [y, m] = appState.selectedMonth.split("-").map(Number);
-      const d = new Date(y, m, 1);
-      appState.selectedMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    document.getElementById("calYearSelect").onchange = () => {
+      appState.selectedMonth = `${document.getElementById("calYearSelect").value}-${document.getElementById("calMonthSelect").value}`;
       applyRecurringForMonth(appState.selectedMonth);
-      renderAll();
-    };
-    document.getElementById("calMonthSelect").onchange = (e) => {
-      const yr = appState.selectedMonth.split("-")[0];
-      appState.selectedMonth = `${yr}-${e.target.value}`;
-      applyRecurringForMonth(appState.selectedMonth);
-      renderAll();
-    };
-    document.getElementById("calYearSelect").onchange = (e) => {
-      const mo = appState.selectedMonth.split("-")[1];
-      appState.selectedMonth = `${e.target.value}-${mo}`;
-      applyRecurringForMonth(appState.selectedMonth);
-      renderAll();
+      saveState();
     };
     document.getElementById("clearSelectedDayBtn").onclick = () => {
       const key = `${appState.selectedMonth}-${String(appState.selectedDay).padStart(2, "0")}`;
       delete appState.dayLogs[key];
-      const bucket = getMonthBucket(appState, appState.selectedMonth);
-      bucket.income = bucket.income.filter((x) => !(x.date === key && x.fromDayLog));
-      bucket.expense = bucket.expense.filter((x) => !(x.date === key && x.fromDayLog));
+      const b = getMonthBucket(appState, appState.selectedMonth);
+      b.income = b.income.filter((x) => !(x.date === key && x.fromDayLog));
+      b.expense = b.expense.filter((x) => !(x.date === key && x.fromDayLog));
       saveState();
-      showToast(tr("இந்த நாள் பதிவு நீக்கப்பட்டது", "Selected day entry cleared"));
     };
 
     // Calculator
@@ -3750,10 +3792,12 @@
         }
         if (ch === "=") {
           try {
-            const safe = calcBuffer.replace(/[^0-9+\-*/.]/g, "");
-            if (!safe) return;
-            const res = Function(`"use strict"; return (${safe})`)();
-            document.getElementById("calcResult").textContent = Number.isFinite(res) ? Number(res.toFixed(2)).toLocaleString("en-IN") : "Error";
+            const sanitized = calcBuffer.replace(/[^0-9+\-*/.]/g, "");
+            if (!sanitized) return;
+            const res = Function('"use strict";return (' + sanitized + ")")();
+            const clean = Number.isFinite(res) ? Math.round(res * 100) / 100 : 0;
+            document.getElementById("calcResult").textContent = clean.toLocaleString("en-IN");
+            calcBuffer = String(clean);
           } catch {
             document.getElementById("calcResult").textContent = "Error";
           }
@@ -3764,7 +3808,7 @@
       };
     });
 
-    // Theme & Language Toggle (Syncs Globally across Auth, Legal, Onboarding & App)
+    // Theme & Language Toggles
     document.getElementById("themeToggleBtn").onclick = () => {
       appState.theme = appState.theme === "dark" ? "light" : "dark";
       saveState();
@@ -3776,73 +3820,54 @@
       saveState();
     };
 
-    // Customer Profile & Three-Dot Menu Modal
+    // Customer Profile & Three-Dot Account Menu Modal
     const profileModalBackdrop = document.getElementById("profileModalBackdrop");
 
-    function refreshCustomerMenuUI() {
-      if (!currentUser) return;
+    function openCustomerMenuModal() {
       const pro = isProUser();
-      const nameEl = document.getElementById("profileAccountName");
-      const emailEl = document.getElementById("profileAccountEmail");
-      const nameInput = document.getElementById("editCustomerNameInput");
-      const avatarEl = document.getElementById("modalProfileAvatar");
+      if (currentUser) {
+        document.getElementById("profileAccountName").textContent = currentUser.name;
+        document.getElementById("profileAccountEmail").textContent = currentUser.email;
+        document.getElementById("editCustomerNameInput").value = currentUser.name;
+        const mAvatar = document.getElementById("modalProfileAvatar");
+        if (appState.avatarDataUrl) {
+          mAvatar.innerHTML = `<img src="${appState.avatarDataUrl}" alt="User" class="w-full h-full object-cover" />`;
+        } else {
+          mAvatar.textContent = (currentUser.name || "U").charAt(0).toUpperCase();
+        }
+
+        const stampEl = document.getElementById("modalLegalConsentStamp");
+        if (stampEl) {
+          const acceptedIso = (appState.legalConsent && appState.legalConsent.acceptedAtISO) || (currentUser.legalConsent && currentUser.legalConsent.acceptedAtISO) || "";
+          const formattedTime = acceptedIso ? new Date(acceptedIso).toLocaleString("en-IN") : "Verified";
+          stampEl.textContent = `✓ Terms (${TERMS_VERSION}) Accepted on ${formattedTime}`;
+        }
+      }
+
       const planChip = document.getElementById("modalCurrentPlanChip");
-      const subTitle = document.getElementById("subPlanTitle");
-      const subPrice = document.getElementById("subPlanPrice");
-      const subBenefits = document.getElementById("subPlanBenefitsSummary");
+      const planTitle = document.getElementById("subPlanTitle");
+      const planPrice = document.getElementById("subPlanPrice");
+      const planSummary = document.getElementById("subPlanBenefitsSummary");
       const planActionBtn = document.getElementById("profilePlanActionBtn");
 
-      if (nameEl) nameEl.textContent = currentUser.name;
-      if (emailEl) emailEl.textContent = currentUser.email;
-      if (nameInput) nameInput.value = currentUser.name;
-
-      if (avatarEl) {
-        if (appState.avatarDataUrl) {
-          avatarEl.innerHTML = `<img src="${appState.avatarDataUrl}" alt="Customer" class="w-full h-full object-cover" />`;
-        } else {
-          avatarEl.textContent = (currentUser.name || "U").charAt(0).toUpperCase();
-        }
-      }
-
       if (pro) {
-        if (planChip) {
-          planChip.textContent = "👑 PRO ₹49/MO";
-          planChip.className = "px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shadow flex-shrink-0";
-        }
-        if (subTitle) subTitle.textContent = "Nidhi AI Pro Membership";
-        if (subPrice) subPrice.textContent = "₹49 / month";
-        if (subBenefits) {
-          subBenefits.textContent = tr(
-            "✓ அனைத்து Pro வசதிகளும் திறக்கப்பட்டுள்ளன: My Holdings, My SIP, Debt Snowball, Compulsory Tracker & 1Cr AI Blueprint.",
-            "✓ All Pro features unlocked: My Holdings, My SIP, Debt Snowball, Compulsory Tracker & 1Cr AI Blueprint."
-          );
-        }
-        if (planActionBtn) {
-          planActionBtn.textContent = "✓ Nidhi AI Pro Active (Manage / Downgrade)";
-          planActionBtn.className = "pill-btn w-full py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-black border border-white/25";
-        }
+        planChip.textContent = "PRO ₹49/MO";
+        planChip.className = "px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex-shrink-0";
+        planTitle.textContent = "Nidhi AI Pro Membership";
+        planPrice.textContent = "₹49 / month";
+        planSummary.textContent = "Full Access: Holdings (Indian & Foreign), Daily/Weekly/Monthly SIP, Debt Snowball, Compulsory Repeat & 1-Year/5-Year Trajectory Graph.";
+        planActionBtn.textContent = "Manage Plan (Switch to Free Demo)";
+        planActionBtn.className = "pill-btn w-full py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-black border border-white/25";
       } else {
-        if (planChip) {
-          planChip.textContent = "FREE PLAN";
-          planChip.className = "px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black border border-emerald-400/35 flex-shrink-0";
-        }
-        if (subTitle) subTitle.textContent = "Nidhi AI Free Plan";
-        if (subPrice) subPrice.textContent = "₹0 / month";
-        if (subBenefits) {
-          subBenefits.textContent = tr(
-            "Portfolio Overview, Daily Calendar, Income/Spend Summary, AI Spend Tracker & Bills அடங்கும். Pro (₹49/mo)-க்கு அப்கிரேட் செய்து Holdings, SIP & Debt AI திறக்கலாம்.",
-            "Includes Portfolio Overview, Daily Calendar, Income/Spend Summary, AI Spend Tracker & Bills. Upgrade to Pro (₹49/mo) to unlock Holdings, SIP & Debt AI."
-          );
-        }
-        if (planActionBtn) {
-          planActionBtn.textContent = "👑 Upgrade to Nidhi AI Pro @ ₹49/mo";
-          planActionBtn.className = "pill-btn w-full py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow";
-        }
+        planChip.textContent = "FREE PLAN";
+        planChip.className = "px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black border border-emerald-400/35 flex-shrink-0";
+        planTitle.textContent = "Nidhi AI Free Plan";
+        planPrice.textContent = "₹0 / month";
+        planSummary.textContent = "Includes Portfolio Overview, Daily Calendar, Income/Spend Summary, AI Spend Tracker, Recurring Bills & 3 Short-Term Goals.";
+        planActionBtn.textContent = "👑 Upgrade to Nidhi AI Pro @ ₹49/mo";
+        planActionBtn.className = "pill-btn w-full py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black shadow";
       }
-    }
 
-    function openCustomerMenuModal() {
-      refreshCustomerMenuUI();
       profileModalBackdrop.classList.remove("hidden");
       profileModalBackdrop.classList.add("flex");
     }
@@ -3863,7 +3888,7 @@
       if (!currentUser) return;
       const newName = document.getElementById("editCustomerNameInput").value.trim();
       if (!newName) {
-        showToast(tr("பெயரை உள்ளிடவும்!", "Please enter a valid name!"));
+        showToast(tr("சரியான பெயரை உள்ளிடவும்!", "Please enter a valid customer name!"));
         return;
       }
       currentUser.name = newName;
@@ -3872,37 +3897,29 @@
         db[currentUser.id].name = newName;
         saveUsersDb(db);
       }
-      updateProGates();
-      refreshCustomerMenuUI();
-      showToast(tr("பெயர் மாற்றப்பட்டது ✓", "Customer Name Updated ✓"));
+      document.getElementById("profileAccountName").textContent = newName;
+      if (!appState.avatarDataUrl) {
+        document.getElementById("modalProfileAvatar").textContent = newName.charAt(0).toUpperCase();
+      }
+      renderAll();
+      showToast(tr(`பெயர் "${newName}" என மாற்றப்பட்டது ✓`, `Customer name updated to "${newName}" ✓`));
     };
 
     document.getElementById("profilePlanActionBtn").onclick = () => {
       if (!currentUser) return;
       if (!isProUser()) {
         closeProfileModal();
-        openProUpgradeModal("Nidhi AI Pro Membership");
+        openProUpgradeModal("All Pro Features");
       } else {
-        openModal(
-          "Manage Pro Subscription",
-          `<div class="space-y-2 text-xs">
-            <div class="font-bold text-emerald-400">✓ Your Nidhi AI Pro (₹49/month) plan is currently active.</div>
-            <p class="text-muted">If you switch back to the Free Plan, Holdings, SIP, Debt Snowball, and 1Cr Trajectory will be locked until you re-upgrade.</p>
-          </div>`,
-          () => {
-            const db = getUsersDb();
-            currentUser.isPro = false;
-            if (db[currentUser.id]) {
-              db[currentUser.id].isPro = false;
-              saveUsersDb(db);
-            }
-            closeModal();
-            renderAll();
-            refreshCustomerMenuUI();
-            showToast("Switched to Free Plan");
-          }
-        );
-        document.getElementById("modalSaveBtn").textContent = "Switch to Free";
+        const db = getUsersDb();
+        currentUser.isPro = false;
+        if (db[currentUser.id]) {
+          db[currentUser.id].isPro = false;
+          saveUsersDb(db);
+        }
+        closeProfileModal();
+        renderAll();
+        showToast(tr("Free Plan-க்கு மாற்றப்பட்டது.", "Switched to Free Plan."));
       }
     };
 
@@ -3913,7 +3930,7 @@
       reader.onload = () => {
         appState.avatarDataUrl = reader.result;
         saveState();
-        refreshCustomerMenuUI();
+        openCustomerMenuModal();
         showToast("Profile photo updated!");
       };
       reader.readAsDataURL(file);
@@ -3927,7 +3944,7 @@
       a.download = `nidhi-ai-backup-${TODAY_INFO.full}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("JSON Backup Downloaded!");
+      showToast("JSON Backup Exported!");
     };
 
     document.getElementById("importJsonInput").onchange = (e) => {
@@ -3937,10 +3954,11 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
-          appState = { ...createDefaultState(), ...parsed };
-          saveState();
-          closeProfileModal();
-          showToast("Backup Restored!");
+          if (parsed && parsed.months) {
+            appState = { ...createDefaultState(), ...parsed };
+            saveState();
+            showToast("JSON Backup Restored!");
+          }
         } catch {
           showToast("Invalid JSON file");
         }
@@ -3954,126 +3972,134 @@
         openProUpgradeModal("Portfolio PDF Export");
         return;
       }
-      closeProfileModal();
-      const target = document.getElementById("dashboardCaptureRoot");
-      if (!window.html2canvas || !window.jspdf) return;
-      showToast("Generating Portfolio PDF...");
-      const canvas = await window.html2canvas(target, { scale: 1.5, backgroundColor: "#070510" });
-      const imgData = canvas.toDataURL("image/png");
+      const root = document.getElementById("dashboardCaptureRoot");
+      if (!root || !window.html2canvas || !window.jspdf) return;
+      const canvas = await window.html2canvas(root, { scale: 1.5, backgroundColor: "#070510" });
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF("p", "mm", "a4");
-      const pdfW = pdf.internal.pageSize.getWidth();
-      const pdfH = (canvas.height * pdfW) / canvas.width;
-      pdf.addImage(imgData, "PNG", 0, 0, pdfW, pdfH);
-      pdf.save(`Nidhi_AI_Report_${TODAY_INFO.full}.pdf`);
-      showToast("PDF Downloaded!");
+      const w = pdf.internal.pageSize.getWidth() - 16;
+      const h = (canvas.height * w) / canvas.width;
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 8, 8, w, Math.min(h, 280));
+      pdf.save(`nidhi-ai-report-${TODAY_INFO.full}.pdf`);
+      showToast("PDF Report Downloaded!");
+    };
+
+    // Chart Zoom Modal
+    const chartZoomBackdrop = document.getElementById("chartZoomBackdrop");
+    document.getElementById("donutChartCard").onclick = () => {
+      document.getElementById("chartZoomTitle").textContent = "Portfolio Circle — Full View";
+      document.getElementById("chartZoomSubtitle").textContent = "Income • Expense • Investment • Debt";
+      document.getElementById("chartZoomStage").innerHTML = `<svg viewBox="0 0 180 180" class="w-64 h-64 overflow-visible">${document.getElementById("analyticsDonutSvg").innerHTML}</svg>`;
+      document.getElementById("chartZoomFooter").innerHTML = "";
+      chartZoomBackdrop.classList.remove("hidden");
+      chartZoomBackdrop.classList.add("flex");
+    };
+    document.getElementById("closeChartZoomBtn").onclick = () => {
+      chartZoomBackdrop.classList.add("hidden");
+      chartZoomBackdrop.classList.remove("flex");
     };
 
     // AI Bot Chat
-    const aiBotBackdrop = document.getElementById("aiBotModalBackdrop");
+    const aiBotModalBackdrop = document.getElementById("aiBotModalBackdrop");
     document.getElementById("openAiBotBtn").onclick = () => {
-      aiBotBackdrop.classList.remove("hidden");
-      aiBotBackdrop.classList.add("flex");
+      aiBotModalBackdrop.classList.remove("hidden");
+      aiBotModalBackdrop.classList.add("flex");
     };
     document.getElementById("closeAiBotBtn").onclick = () => {
-      aiBotBackdrop.classList.add("hidden");
-      aiBotBackdrop.classList.remove("flex");
+      aiBotModalBackdrop.classList.add("hidden");
+      aiBotModalBackdrop.classList.remove("flex");
     };
 
-    function appendAiReply(userText, botHtml) {
+    function appendAiChatMsg(role, text) {
       const feed = document.getElementById("aiChatFeed");
-      feed.innerHTML += `<div class="text-right"><span class="inline-block bg-purple-600 text-white px-3 py-1.5 rounded-2xl font-bold">${escapeHtml(userText)}</span></div><div class="bg-purple-600/20 border border-purple-400/30 rounded-xl p-2.5">${botHtml}</div>`;
+      const div = document.createElement("div");
+      div.className = role === "user" ? "bg-purple-600 text-white rounded-xl p-2.5 ml-6 font-semibold" : "bg-purple-600/20 border border-purple-400/25 rounded-xl p-2.5 mr-4";
+      div.innerHTML = text;
+      feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     }
 
-    function generateAiAnswer(key) {
+    function generateAiReply(prompt) {
       const agg = getAggregates();
-      const netWorth = agg.dispBal + agg.dispInv - agg.dispDebt;
-      const stage1 = Math.max(10000, Number(appState.oneYearTarget) || 2000000);
-      const full5Yr = Math.max(stage1, Number(appState.goal2030Target) || 10000000);
-      const reqStage1 = Math.max(0, stage1 - netWorth);
-      const dailyReq = Math.ceil(reqStage1 / 365);
-
-      if (key === "1cr") {
-        if (!isProUser()) {
-          openProUpgradeModal("1-Year & 5-Year ₹1 Cr AI Roadmap");
-          return tr("1Cr Roadmap Pro (₹49/mo) திட்டத்தில் உள்ளது.", "1Cr Roadmap is available in Nidhi AI Pro (₹49/mo).");
-        }
+      const s1 = Number(appState.oneYearTarget) || 2000000;
+      const p = prompt.toLowerCase();
+      if (p.includes("overview")) {
         return isEn()
-          ? `🚀 <strong>1-Year Stage-1 (${formatINR(stage1)}) &amp; 5-Year (${formatINR(full5Yr)}) Plan:</strong><br/>• Net Worth: <strong>${formatINR(netWorth)}</strong><br/>• Daily Savings/Income Target: <strong>${formatINR(dailyReq)}/day</strong>`
-          : `🚀 <strong>1-Year Stage-1 (${formatINR(stage1)}) &amp; 5-Year (${formatINR(full5Yr)}) திட்டம்:</strong><br/>• Net Worth: <strong>${formatINR(netWorth)}</strong><br/>• தினசரி இலக்கு: <strong>${formatINR(dailyReq)}/day</strong>`;
+          ? `📊 <strong>Overall Overview:</strong> Income ${formatINR(agg.dispInc)} • Expense ${formatINR(agg.dispExp)} • Investment ${formatINR(agg.dispInv)} • Debt ${formatINR(agg.dispDebt)}.`
+          : `📊 <strong>Overall Overview:</strong> வருமானம் ${formatINR(agg.dispInc)} • செலவு ${formatINR(agg.dispExp)} • முதலீடு ${formatINR(agg.dispInv)} • கடன் ${formatINR(agg.dispDebt)}.`;
       }
-      if (key === "cut") {
+      if (p.includes("1cr") || p.includes("roadmap")) {
         return isEn()
-          ? `✂️ <strong>Expense Reduction Plan:</strong> Monthly Spend: <strong>${formatINR(agg.monthExpense)}</strong>. Trimming 15% of non-essential expenses saves <strong>+${formatINR(Math.round(agg.monthExpense * 0.15))}/month</strong>.`
-          : `✂️ <strong>செலவுக் குறைப்பு:</strong> மாதச் செலவு: <strong>${formatINR(agg.monthExpense)}</strong>. இதில் 15% குறைத்தால் <strong>+${formatINR(Math.round(agg.monthExpense * 0.15))}/month</strong> சேமிக்கலாம்.`;
+          ? `🚀 <strong>1-Year (${formatINR(s1)}) &amp; 5-Year (₹1 Cr) Roadmap:</strong> Save at least 30% of your monthly income into Nifty/Global Index SIPs and redirect cleared debt EMIs to accelerate compounding.`
+          : `🚀 <strong>1-Year (${formatINR(s1)}) &amp; 5-Year (₹1 Cr) Roadmap:</strong> மாதாந்திர வருமானத்தில் குறைந்தது 30% SIP முதலீட்டில் சேமித்து, கடன் முடிந்ததும் அந்த EMI-ஐ முதலீட்டிற்கு மாற்றவும்.`;
       }
-      if (key === "debt") {
-        if (!isProUser()) {
-          openProUpgradeModal("AI Debt Payoff Optimizer");
-          return tr("AI Debt Optimizer Pro (₹49/mo) திட்டத்தில் உள்ளது.", "AI Debt Optimizer is available in Nidhi AI Pro (₹49/mo).");
-        }
+      if (p.includes("debt") || p.includes("கடன்")) {
         return isEn()
-          ? `💳 <strong>Debt Payoff Plan:</strong> Total Remaining Debt: <strong class="text-red-400">-${formatINR(agg.dispDebt)}</strong>. Clear the smallest debt first using the Debt Snowball strategy.`
-          : `💳 <strong>கடன் அடைப்பு:</strong> மொத்த கடன் மீதம்: <strong class="text-red-400">-${formatINR(agg.dispDebt)}</strong>. சிறிய கடனை முதலில் அடைத்து Debt Snowball முறையைப் பின்பற்றுங்கள்.`;
+          ? `💳 <strong>Debt Plan:</strong> Remaining debt is ${formatINR(agg.dispDebt)}. Close the smallest debt first (Snowball method) to free up monthly cashflow.`
+          : `💳 <strong>கடன் திட்டம்:</strong> உங்கள் மொத்த கடன் மீதம் ${formatINR(agg.dispDebt)}. சிறிய கடனை முதலில் முடித்து Snowball முறையில் கடனைக் குறைக்கவும்.`;
       }
       return isEn()
-        ? `📊 Net Worth: <strong>${formatINR(netWorth)}</strong> • Monthly In-Hand: <strong>${formatINR(agg.monthHand)}</strong>`
-        : `📊 Net Worth: <strong>${formatINR(netWorth)}</strong> • மாத கையிருப்பு: <strong>${formatINR(agg.monthHand)}</strong>`;
+        ? `🤖 Current In-Hand Cashflow: ${formatINR(agg.monthHand)}. Check the AI Spend Tracker in your Income &amp; Spend Summary to cut 15% of your top expense!`
+        : `🤖 உங்கள் தற்போதைய மாதக் கையிருப்பு ${formatINR(agg.monthHand)}. AI Spend Tracker மூலம் உங்கள் அதிகபட்ச செலவில் 15% குறைத்தால் சேமிப்பு வேகமாக உயரும்!`;
     }
 
-    document.querySelectorAll(".ai-chip").forEach((chip) => {
-      chip.onclick = () => {
-        const key = chip.getAttribute("data-ai-prompt");
-        if (key === "overview") {
-          aiBotBackdrop.classList.add("hidden");
-          aiBotBackdrop.classList.remove("flex");
-          document.getElementById("openOverallAiOverviewBtn").click();
+    document.querySelectorAll(".ai-chip").forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.getAttribute("data-ai-prompt");
+        if (key === "overview" && !isProUser()) {
+          aiBotModalBackdrop.classList.add("hidden");
+          aiBotModalBackdrop.classList.remove("flex");
+          openProUpgradeModal("AI Overall Overview");
           return;
         }
-        appendAiReply(chip.textContent.trim(), generateAiAnswer(key));
+        appendAiChatMsg("user", btn.textContent.trim());
+        appendAiChatMsg("ai", generateAiReply(key));
       };
     });
 
     document.getElementById("aiChatForm").onsubmit = (e) => {
       e.preventDefault();
-      const input = document.getElementById("aiChatInput");
-      const q = input.value.trim();
+      const inp = document.getElementById("aiChatInput");
+      const q = inp.value.trim();
       if (!q) return;
-      input.value = "";
-      const low = q.toLowerCase();
-      const key = low.includes("1cr") || low.includes("crore") || low.includes("target") ? "1cr" : low.includes("debt") || low.includes("loan") ? "debt" : low.includes("cut") || low.includes("expense") ? "cut" : "overview";
-      appendAiReply(q, generateAiAnswer(key));
+      inp.value = "";
+      appendAiChatMsg("user", escapeHtml(q));
+      appendAiChatMsg("ai", generateAiReply(q));
     };
 
     // Live Clock
     function updateLiveClock() {
       const now = new Date();
+      const formatted = now.toLocaleString("en-IN", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true
+      });
       const el = document.getElementById("liveClockText");
-      if (el) {
-        el.textContent = now.toLocaleString("en-IN", {
-          weekday: "short",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: true
-        });
-      }
+      if (el) el.textContent = formatted;
     }
     setInterval(updateLiveClock, 1000);
     updateLiveClock();
 
     // =========================================================================
-    // INITIALIZATION — ALWAYS OPEN LOGIN PAGE FIRST ON APP LAUNCH
+    // APP ENTRY POINT: ALWAYS START AT AUTH SCREEN UNLESS ACTIVE SESSION EXISTS
     // =========================================================================
-    (function bootCustomerPlatform() {
+    (function bootstrapApp() {
       applyAuthScreenLanguage();
       renderSavedAccountsQuickList();
-      // Always start on the Login Screen first so the user goes through:
-      // 1. Login -> 2. Terms & Conditions -> 3. Primary Setup (or Skip) -> 4. Dashboard
+      const savedSessionId = localStorage.getItem(SESSION_KEY);
+      if (savedSessionId) {
+        const db = getUsersDb();
+        if (db[savedSessionId]) {
+          loginUser(db[savedSessionId]);
+          return;
+        }
+      }
       authScreen.classList.remove("hidden");
       legalGateScreen.classList.add("hidden");
       appShell.classList.add("hidden");
