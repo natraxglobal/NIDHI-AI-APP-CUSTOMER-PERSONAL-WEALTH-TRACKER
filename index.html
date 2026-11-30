@@ -11,6 +11,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Firebase Compat SDKs (Auth + Cloud Firestore + Analytics) -->
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics-compat.js"></script>
   <style>
     :root {
       --bg-page: #070510;
@@ -1569,12 +1574,13 @@
 
   <script>
     const NIDHI_FIREBASE_CONFIG = {
-      apiKey: "",
-      authDomain: "",
-      projectId: "",
-      storageBucket: "",
-      messagingSenderId: "",
-      appId: ""
+      apiKey: "AIzaSyC54fexgDn73mgkzmYkw4tf3wD9MN13bYg",
+      authDomain: "nidhi-ai-wealth.firebaseapp.com",
+      projectId: "nidhi-ai-wealth",
+      storageBucket: "nidhi-ai-wealth.firebasestorage.app",
+      messagingSenderId: "382839554923",
+      appId: "1:382839554923:web:b2860e612eb1abbabe822e",
+      measurementId: "G-JELLC785JH"
     };
 
     const TERMS_VERSION = "v1.0-2026";
@@ -1583,171 +1589,170 @@
     const SESSION_KEY = "NIDHI_ACTIVE_SESSION_V2";
     const GLOBAL_LANG_KEY = "NIDHI_GLOBAL_LANG_V1";
 
-    function getTodayInfo() {
-      const now = new Date();
-      const y = String(now.getFullYear());
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      const d = String(now.getDate()).padStart(2, "0");
-      return { y, m, d: Number(d), ym: `${y}-${m}`, full: `${y}-${m}-${d}` };
-    }
-    const TODAY_INFO = getTodayInfo();
-
-    let preferredLang = localStorage.getItem(GLOBAL_LANG_KEY) || "ta";
-    let authMode = "login";
-    let currentUser = null;
-
-    function createDefaultState() {
-      const ym = TODAY_INFO.ym;
-      const futYr = Number(TODAY_INFO.y) + 5;
-      return {
-        theme: "dark",
-        lang: preferredLang,
-        avatarDataUrl: "",
-        legalConsent: {
-          accepted: false,
-          termsVersion: TERMS_VERSION,
-          acceptedAtISO: "",
-          language: preferredLang
-        },
-        onboardingCompleted: false,
-        selectedMonth: ym,
-        selectedDay: TODAY_INFO.d,
-        activeCommitTab: "short",
-        activeHoldMarket: "indian",
-        activeHoldCat: "stocks",
-        targetDate: `${futYr}-12-31`,
-        oneYearTarget: 2000000,
-        goal2030Target: 10000000,
-        manualOverview: { enabled: false, balance: 0, income: 0, expense: 0, invest: 0, debt: 0 },
-        months: { [ym]: { income: [], expense: [], invest: 0, compulsory: [] } },
-        dayLogs: {},
-        bills: [],
-        recurringBills: [],
-        recurringCompulsory: [],
-        commitments: [],
-        profitHorizons: [],
-        debts: [],
-        holdings: [],
-        sipItems: []
-      };
-    }
-
-    let appState = createDefaultState();
-
-    function isEn() {
-      const activeLang = currentUser ? appState.lang : preferredLang;
-      return activeLang === "en";
-    }
-
-    function tr(taText, enText) {
-      return isEn() ? enText : taText;
-    }
-
     // =========================================================================
-    // SCREEN ELEMENTS & STRICT PER-CUSTOMER LEGAL GATE + AUDIT BACKEND STORAGE
+    // FIREBASE AUTH + CLOUD FIRESTORE ENGINE (WITH SEAMLESS LOCAL FALLBACK)
     // =========================================================================
-    const authScreen = document.getElementById("authScreen");
-    const legalGateScreen = document.getElementById("legalGateScreen");
-    const appShell = document.getElementById("appShell");
-    const onboardingBackdrop = document.getElementById("onboardingBackdrop");
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let fbAnalytics = null;
+    let fbReady = false;
+    let fbUnsubscribeDoc = null;
+    let cloudSyncStatus = "LOCAL CACHE";
+    let suppressRemoteApply = false;
 
-    function getLegalAuditLog() {
-      try {
-        return JSON.parse(localStorage.getItem(LEGAL_AUDIT_LOG_KEY) || "[]");
-      } catch {
-        return [];
+    function setCloudSyncStatus(statusText) {
+      cloudSyncStatus = statusText;
+      const badge = document.getElementById("cloudSyncStatusBadge");
+      if (badge) {
+        badge.textContent = statusText;
+        const isLive = statusText.includes("CLOUD") || statusText.includes("LIVE") || statusText.includes("SYNCED");
+        badge.className = isLive
+          ? "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9.5px] font-black border border-emerald-400/35"
+          : "px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[9.5px] font-black border border-amber-400/35";
       }
     }
 
-    function saveLegalAuditRecord(record) {
+    function initFirebaseBackend() {
       try {
-        const list = getLegalAuditLog();
-        list.push(record);
-        localStorage.setItem(LEGAL_AUDIT_LOG_KEY, JSON.stringify(list));
-      } catch (e) {}
-
-      // Sync to Firebase Firestore if configured
-      if (NIDHI_FIREBASE_CONFIG && NIDHI_FIREBASE_CONFIG.apiKey && window.firebase && firebase.firestore) {
-        try {
-          if (!firebase.apps.length) firebase.initializeApp(NIDHI_FIREBASE_CONFIG);
-          firebase.firestore().collection("nidhi_legal_consents").doc(record.userId).set(record, { merge: true });
-        } catch (err) {
-          console.warn("Firestore legal sync skipped:", err);
+        if (!window.firebase || !NIDHI_FIREBASE_CONFIG.apiKey) {
+          setCloudSyncStatus("LOCAL CACHE");
+          return;
         }
+        fbApp = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(NIDHI_FIREBASE_CONFIG);
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        try {
+          fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        } catch (pErr) {}
+        try {
+          if (typeof firebase.analytics === "function") {
+            fbAnalytics = firebase.analytics();
+          }
+        } catch (aErr) {}
+        fbReady = true;
+        setCloudSyncStatus("FIREBASE READY ✓");
+      } catch (err) {
+        console.warn("Firebase init fallback to local cache:", err);
+        fbReady = false;
+        setCloudSyncStatus("LOCAL FALLBACK");
       }
     }
 
-    function hasCustomerAcceptedLegal(userObj, stateObj) {
-      if (!userObj) return false;
-      const db = getUsersDb();
-      const dbUser = db[userObj.id] || userObj;
-      const userFlag = Boolean(dbUser.legalAccepted === true && dbUser.legalConsent && dbUser.legalConsent.accepted === true);
-      const stateFlag = Boolean(stateObj && stateObj.legalConsent && stateObj.legalConsent.accepted === true);
-      return userFlag && stateFlag;
+    function getCustomerDocRef(uid) {
+      if (!fbReady || !fbDb || !uid) return null;
+      return fbDb.collection("users").doc(uid).collection("data").doc("profileAndState");
     }
 
-    function renderLegalScreenContent() {
-      const bodyEl = document.getElementById("legalBodyContent");
-      const agreeLbl = document.getElementById("legalAgreeLabelText");
-      const acceptBtn = document.getElementById("acceptLegalBtn");
-      const custInfo = document.getElementById("legalCustomerInfoText");
-      const reqTag = document.getElementById("legalRequiredTag");
-      const switchBtn = document.getElementById("legalSwitchAccountBtn");
-      const langBtn = document.getElementById("legalLangToggleBtn");
-
-      if (langBtn) langBtn.textContent = isEn() ? "🌐 தமிழ்" : "🌐 English";
-      if (custInfo && currentUser) {
-        custInfo.textContent = `${tr("வாடிக்கையாளர்:", "Customer:")} ${currentUser.name} (${currentUser.email})`;
+    async function pushCustomerCloudData(userObj, stateObj, showSyncToast = false) {
+      if (!userObj || !userObj.id) return;
+      if (!fbReady || !fbDb) {
+        setCloudSyncStatus("LOCAL CACHE");
+        return;
       }
-      if (reqTag) {
-        reqTag.textContent = tr("ஏற்பது கட்டாயம்", "MANDATORY TO ENTER");
-      }
-      if (switchBtn) {
-        switchBtn.textContent = tr("← வெளியேறு", "← Logout");
-      }
-      if (!bodyEl) return;
-
-      if (isEn()) {
-        bodyEl.innerHTML = `
-          <div class="bg-amber-500/15 border border-amber-400/35 rounded-xl p-2.5">
-            <div class="font-black text-amber-300">⚠️ Important Legal Notice (SEBI Non-Advisory Disclaimer):</div>
-            <p class="text-[11px] mt-1">
-              <strong>Nidhi AI</strong> is strictly a <strong>Personal Budgeting, Expense Tracking &amp; Educational Financial Discipline Tool</strong>. It is NOT a SEBI-registered Investment Advisor or stock recommendation service. <strong>Natrax.AI Global</strong> holds no liability for user investment or financial decisions.
-            </p>
-          </div>
-          <div class="space-y-1.5 text-[11px]">
-            <div class="font-black text-purple-300">1. Data Privacy &amp; Customer Consent Audit:</div>
-            <p class="text-muted">Your financial entries and legal consent timestamp are stored securely per customer account in our backend database &amp; encrypted Cloud Sync. We never sell your personal financial data to third parties.</p>
-            <div class="font-black text-purple-300">2. Account &amp; Data Deletion (Google Play Data Safety):</div>
-            <p class="text-muted">You can permanently erase your account and all stored financial records anytime via <strong>⋮ Menu → Delete Account &amp; All Data</strong>.</p>
-            <div class="font-black text-purple-300">3. Freemium &amp; Pro Subscription (₹49/month):</div>
-            <p class="text-muted">Core daily calendar, income/spend summary, and bills tracker are free forever. Advanced AI Roadmap, Holdings, SIP, and Debt Snowball tools are included in Pro (₹49/month).</p>
-          </div>`;
-        agreeLbl.innerHTML = `I have read and fully accept the Terms of Service, Privacy Policy, and Non-Advisory Disclaimer of <strong>Natrax.AI Global</strong> (I Agree &amp; Accept).`;
-        acceptBtn.textContent = "✓ I Agree & Accept →";
-      } else {
-        bodyEl.innerHTML = `
-          <div class="bg-amber-500/15 border border-amber-400/35 rounded-xl p-2.5">
-            <div class="font-black text-amber-300">⚠️ முக்கியச் சட்ட அறிவிப்பு (SEBI Non-Advisory Disclaimer):</div>
-            <p class="text-[11px] mt-1">
-              <strong>Nidhi AI</strong> என்பது தனிநபர் வரவு-செலவு, சேமிப்பு மற்றும் நிதி ஒழுக்கத்திற்கான <strong>கல்வி மற்றும் கண்காணிப்புக் கருவி (Personal Budgeting &amp; Educational Tool)</strong> மட்டுமே. இது SEBI பதிவு செய்யப்பட்ட முதலீட்டு ஆலோசனை (Investment Advisory) அல்லது பங்குச் சந்தை பரிந்துரை அல்ல. பயனர்கள் எடுக்கும் முதலீடு மற்றும் நிதி முடிவுகளுக்கு <strong>Natrax.AI Global</strong> எவ்விதப் பொறுப்பும் ஏற்காது.
-            </p>
-          </div>
-          <div class="space-y-1.5 text-[11px]">
-            <div class="font-black text-purple-300">1. Data Privacy &amp; Customer Consent Audit (தரவுப் பாதுகாப்பு):</div>
-            <p class="text-muted">உங்கள் நிதித் தரவுகள் மற்றும் நீங்கள் Terms &amp; Conditions ஏற்ற தேதி/நேர விவரங்கள் உங்கள் வாடிக்கையாளர் கணக்கில் (Backend Database &amp; Cloud Sync) பாதுகாப்பாகப் பதியப்படும். நாங்கள் உங்கள் தனிப்பட்ட நிதித் தரவுகளை மூன்றாம் தரப்பினருக்கு விற்பனை செய்வதில்லை.</p>
-            <div class="font-black text-purple-300">2. Account &amp; Data Deletion (Google Play Data Safety):</div>
-            <p class="text-muted">நீங்கள் எப்போது வேண்டுமானாலும் ஆப்பின் உள்ளே உள்ள <strong>⋮ Menu → Delete Account &amp; All Data</strong> மூலம் உங்கள் கணக்கு மற்றும் அனைத்துத் தரவுகளையும் நிரந்தரமாக அழிக்கலாம்.</p>
-            <div class="font-black text-purple-300">3. Freemium &amp; Pro Subscription (₹49/month):</div>
-            <p class="text-muted">அடிப்படை வரவு-செலவு மற்றும் காலண்டர் வசதிகள் இலவசம். மேம்பட்ட AI Roadmap, Holdings, SIP மற்றும் Debt Snowball வசதிகளுக்கு Pro (₹49/மாதம்) திட்டம் பொருந்தும்.</p>
-          </div>`;
-        agreeLbl.innerHTML = `நான் <strong>Natrax.AI Global</strong> நிறுவனத்தின் Terms of Service, Privacy Policy மற்றும் Non-Advisory Disclaimer விதிகளைப் படித்து முழுமையாக ஏற்கிறேன் (I Agree &amp; Accept).`;
-        acceptBtn.textContent = "✓ I Agree & Accept / ஏற்கிறேன் →";
+      const docRef = getCustomerDocRef(userObj.id);
+      if (!docRef) return;
+      try {
+        setCloudSyncStatus("SYNCING...");
+        const payload = {
+          uid: userObj.id,
+          name: userObj.name || "Customer",
+          email: userObj.email || "",
+          isPro: Boolean(userObj.isPro),
+          legalAccepted: Boolean(userObj.legalAccepted || (stateObj && stateObj.legalConsent && stateObj.legalConsent.accepted)),
+          legalConsent: (stateObj && stateObj.legalConsent) || userObj.legalConsent || null,
+          appState: stateObj,
+          updatedAtISO: new Date().toISOString(),
+          serverUpdatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        await docRef.set(payload, { merge: true });
+        setCloudSyncStatus("CLOUD SYNCED ✓");
+        if (showSyncToast) {
+          showToast(tr("Cloud-இல் சேமிக்கப்பட்டது ✓", "Synced to Cloud ✓"));
+        }
+      } catch (err) {
+        console.warn("Firestore push skipped (check console rules/auth):", err);
+        setCloudSyncStatus("LOCAL CACHE (OFFLINE/RULES)");
       }
     }
 
-    document.getElementById("legalLangToggleBtn").onclick = () => {
-      preferredLang = preferredLang === "ta" ? "en" : "ta";
+    async function pushLegalAuditToCloud(record) {
+      if (!fbReady || !fbDb || !record || !record.userId) return;
+      try {
+        const safeId = `${record.userId}_${Date.now()}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+        await fbDb.collection("legal_audit_logs").doc(safeId).set({
+          ...record,
+          uid: record.userId,
+          createdAtServer: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        setCloudSyncStatus("CLOUD SYNCED ✓");
+      } catch (err) {
+        console.warn("Firestore legal_audit_logs write skipped:", err);
+      }
+    }
+
+    function attachRealtimeCustomerListener(uid) {
+      if (typeof fbUnsubscribeDoc === "function") {
+        fbUnsubscribeDoc();
+        fbUnsubscribeDoc = null;
+      }
+      if (!fbReady || !fbDb || !uid) return;
+      const docRef = getCustomerDocRef(uid);
+      if (!docRef) return;
+
+      fbUnsubscribeDoc = docRef.onSnapshot(
+        (snap) => {
+          if (!snap.exists || !currentUser || currentUser.id !== uid) return;
+          const remote = snap.data() || {};
+          setCloudSyncStatus("LIVE CLOUD ✓");
+
+          let changedMeta = false;
+          if (typeof remote.isPro === "boolean" && remote.isPro !== Boolean(currentUser.isPro)) {
+            currentUser.isPro = remote.isPro;
+            changedMeta = true;
+          }
+          if (remote.name && remote.name !== currentUser.name) {
+            currentUser.name = remote.name;
+            changedMeta = true;
+          }
+          if (remote.legalAccepted === true) {
+            currentUser.legalAccepted = true;
+            if (remote.legalConsent) currentUser.legalConsent = remote.legalConsent;
+            changedMeta = true;
+          }
+          if (changedMeta) {
+            const db = getUsersDb();
+            db[uid] = { ...(db[uid] || currentUser), ...currentUser };
+            saveUsersDb(db);
+          }
+
+          if (remote.appState && typeof remote.appState === "object") {
+            const localUpdated = Date.parse(appState._cloudUpdatedAtISO || 0) || 0;
+            const remoteUpdated = Date.parse(remote.updatedAtISO || 0) || 0;
+            if (remoteUpdated > localUpdated && !suppressRemoteApply) {
+              suppressRemoteApply = true;
+              const base = createDefaultState();
+              appState = {
+                ...base,
+                ...remote.appState,
+                _cloudUpdatedAtISO: remote.updatedAtISO || new Date().toISOString()
+              };
+              try {
+                localStorage.setItem(getUserStorageKey(uid), JSON.stringify(appState));
+              } catch (e) {}
+              renderAll();
+              suppressRemoteApply = false;
+            }
+          }
+        },
+        (err) => {
+          console.warn("Firestore snapshot listener fallback:", err);
+          setCloudSyncStatus("LOCAL CACHE");
+        }
+      );
+    }
+
+    initFirebaseBackend();
       localStorage.setItem(GLOBAL_LANG_KEY, preferredLang);
       appState.lang = preferredLang;
       renderLegalScreenContent();
@@ -1781,14 +1786,15 @@
       } else {
         titleEl.textContent = "உங்கள் Nidhi AI டேஷ்போர்டைத் தயார் செய்வோம்";
         subEl.textContent = "3 எளிய படிகளில் உங்கள் மாத வருமானம், கட்டாயச் செலவு & 1-வருட இலக்கை உள்ளிடவும் (வேண்டாம் என்றால் Skip அழுத்தவும்).";
-        s1El.textContent = "படி 1: இந்த மாத வருமானம் (Monthly Income ₹)";
-        s2El.textContent = "படி 2: மாதாந்திர கட்டாயச் செலவு / பில்ஸ் (₹)";
-        s2Hint.textContent = "✓ இது ஒவ்வொரு மாதமும் தானாகப் பதிவாகும் (Repeat Monthly)";
-        s3El.textContent = "படி 3: 1-Year Stage-1 & 5-Year இலக்கு (₹)";
-        skipTop.textContent = "Skip →";
-        skipBot.textContent = "Skip";
-        subBtn.textContent = "🚀 Launch Dashboard →";
-      }
+    function saveLegalAuditRecord(record) {
+      try {
+        const list = getLegalAuditLog();
+        list.push(record);
+        localStorage.setItem(LEGAL_AUDIT_LOG_KEY, JSON.stringify(list));
+      } catch (e) {}
+
+      pushLegalAuditToCloud(record);
+    }
 
       onboardingBackdrop.classList.remove("hidden");
       onboardingBackdrop.classList.add("flex");
@@ -1963,17 +1969,43 @@
     }
 
     document.getElementById("googleLoginBtn").onclick = async () => {
-      if (NIDHI_FIREBASE_CONFIG && NIDHI_FIREBASE_CONFIG.apiKey && window.firebase && firebase.auth) {
+      if (fbReady && fbAuth) {
         try {
-          if (!firebase.apps.length) firebase.initializeApp(NIDHI_FIREBASE_CONFIG);
+          setCloudSyncStatus("GOOGLE AUTH...");
           const provider = new firebase.auth.GoogleAuthProvider();
-          const result = await firebase.auth().signInWithPopup(provider);
+          provider.addScope("email");
+          provider.addScope("profile");
+          const result = await fbAuth.signInWithPopup(provider);
           const gUser = result.user;
-          completeGoogleGmailLogin(gUser.email, gUser.displayName);
-          return;
+          if (gUser && gUser.email) {
+            const email = gUser.email.trim().toLowerCase();
+            const uid = gUser.uid || email;
+            const displayName = gUser.displayName || email.split("@")[0] || "Google User";
+            const db = getUsersDb();
+            const existing = db[uid] || db[email] || {};
+            const mergedUser = {
+              ...existing,
+              id: uid,
+              firebaseUid: gUser.uid,
+              name: existing.name || displayName,
+              email: email,
+              password: "",
+              isPro: Boolean(existing.isPro),
+              provider: "google",
+              legalAccepted: Boolean(existing.legalAccepted)
+            };
+            db[uid] = mergedUser;
+            saveUsersDb(db);
+            loginUser(mergedUser);
+            return;
+          }
         } catch (err) {
-          showToast(err.message || "Google Sign-In failed");
-          return;
+          console.warn("Firebase Google popup error:", err);
+          setCloudSyncStatus("LOCAL CACHE");
+          if (err && err.code && err.code !== "auth/popup-closed-by-user" && err.code !== "auth/unauthorized-domain") {
+            showToast(err.message || "Google Sign-In failed");
+            return;
+          }
         }
       }
 
@@ -2093,11 +2125,13 @@
 
     function saveState() {
       if (!currentUser) return;
+      appState._cloudUpdatedAtISO = new Date().toISOString();
       try {
         localStorage.setItem(getUserStorageKey(currentUser.id), JSON.stringify(appState));
       } catch (err) {
         console.error("Failed to save state:", err);
       }
+      pushCustomerCloudData(currentUser, appState, false);
       renderAll();
     }
 
@@ -2135,6 +2169,8 @@
       appState = loadUserState(freshUser.id);
       appState.lang = preferredLang;
       applyRecurringForMonth(appState.selectedMonth || TODAY_INFO.ym);
+      attachRealtimeCustomerListener(freshUser.id);
+      pushCustomerCloudData(currentUser, appState, false);
 
       authScreen.classList.add("hidden");
       closeOnboardingWizard();
@@ -2153,7 +2189,16 @@
       showToast(tr(`வரவேற்கிறோம் ${currentUser.name}!`, `Welcome ${currentUser.name}!`));
     }
 
-    function logoutUser() {
+    async function logoutUser() {
+      if (typeof fbUnsubscribeDoc === "function") {
+        fbUnsubscribeDoc();
+        fbUnsubscribeDoc = null;
+      }
+      if (fbReady && fbAuth && fbAuth.currentUser) {
+        try {
+          await fbAuth.signOut();
+        } catch (e) {}
+      }
       currentUser = null;
       localStorage.removeItem(SESSION_KEY);
       appShell.classList.add("hidden");
@@ -2172,62 +2217,62 @@
       openOnboardingWizard();
     };
     const handleSkipOnboarding = () => {
-      appState.onboardingCompleted = true;
-      closeOnboardingWizard();
-      saveState();
-      showToast(tr("Primary Setup தவிர்க்கப்பட்டது", "Primary Setup skipped"));
-    };
-    document.getElementById("skipOnboardingBtn").onclick = handleSkipOnboarding;
-    document.getElementById("skipOnboardingBottomBtn").onclick = handleSkipOnboarding;
-
-    document.getElementById("onboardingForm").onsubmit = (e) => {
-      e.preventDefault();
-      const inc = Number(document.getElementById("obMonthlyInc").value) || 0;
-      const compTitle = document.getElementById("obCompTitle").value.trim() || "Monthly Rent & Bills";
-      const compAmt = Number(document.getElementById("obCompAmt").value) || 0;
-      const s1 = Number(document.getElementById("obStage1Amt").value) || 2000000;
-      const s5 = Number(document.getElementById("obFiveYrAmt").value) || 10000000;
-
-      const ym = appState.selectedMonth || TODAY_INFO.ym;
-      const bucket = getMonthBucket(appState, ym);
-      if (inc > 0) {
-        bucket.income.push({ id: "inc_ob_" + Date.now(), title: "Monthly Salary / Income", amount: inc, date: TODAY_INFO.full });
-      }
-      if (compAmt > 0) {
-        const recId = "rec_c_" + Date.now();
-        appState.recurringCompulsory.push({ id: recId, title: compTitle, required: compAmt });
-        bucket.compulsory.push({ id: "comp_ob_" + Date.now(), recurringId: recId, title: compTitle, required: compAmt, covered: 0, recurring: true });
-      }
-      appState.oneYearTarget = Math.max(10000, s1);
-      appState.goal2030Target = Math.max(10000, s5);
-      appState.onboardingCompleted = true;
-      closeOnboardingWizard();
-      saveState();
-      showToast(tr("✨ Nidhi AI டேஷ்போர்டு தயார்!", "✨ Nidhi AI Dashboard & Roadmap Ready!"));
-    };
-
-    document.getElementById("authTabLogin").onclick = () => {
-      authMode = "login";
-      document.getElementById("authTabLogin").className = "pill-btn py-2 rounded-xl bg-purple-600 text-white text-xs font-black";
-      document.getElementById("authTabSignup").className = "pill-btn py-2 rounded-xl text-muted text-xs font-extrabold";
-      document.getElementById("authNameWrap").classList.add("hidden");
-      applyAuthScreenLanguage();
-    };
-
-    document.getElementById("authTabSignup").onclick = () => {
-      authMode = "signup";
-      document.getElementById("authTabSignup").className = "pill-btn py-2 rounded-xl bg-purple-600 text-white text-xs font-black";
-      document.getElementById("authTabLogin").className = "pill-btn py-2 rounded-xl text-muted text-xs font-extrabold";
-      document.getElementById("authNameWrap").classList.remove("hidden");
-      applyAuthScreenLanguage();
-    };
-
-    document.getElementById("authForm").onsubmit = (e) => {
+    document.getElementById("authForm").onsubmit = async (e) => {
       e.preventDefault();
       const rawId = document.getElementById("authIdInput").value.trim().toLowerCase();
       const pass = document.getElementById("authPassInput").value.trim();
       const nameVal = document.getElementById("authNameInput").value.trim();
       if (!rawId || !pass) return;
+
+      if (fbReady && fbAuth && rawId.includes("@")) {
+        try {
+          setCloudSyncStatus("AUTH SYNCING...");
+          let cred;
+          if (authMode === "signup") {
+            cred = await fbAuth.createUserWithEmailAndPassword(rawId, pass);
+            if (nameVal && cred.user) {
+              await cred.user.updateProfile({ displayName: nameVal });
+            }
+          } else {
+            try {
+              cred = await fbAuth.signInWithEmailAndPassword(rawId, pass);
+            } catch (signInErr) {
+              if (signInErr && signInErr.code === "auth/user-not-found") {
+                cred = await fbAuth.createUserWithEmailAndPassword(rawId, pass);
+              } else {
+                throw signInErr;
+              }
+            }
+          }
+          const fbUser = cred && cred.user;
+          if (fbUser) {
+            const uid = fbUser.uid;
+            const db = getUsersDb();
+            const existing = db[uid] || db[rawId] || {};
+            const syncedUser = {
+              ...existing,
+              id: uid,
+              firebaseUid: uid,
+              name: nameVal || existing.name || fbUser.displayName || rawId.split("@")[0] || "Customer",
+              email: rawId,
+              password: "",
+              isPro: Boolean(existing.isPro),
+              provider: "firebase-email",
+              legalAccepted: Boolean(existing.legalAccepted)
+            };
+            db[uid] = syncedUser;
+            saveUsersDb(db);
+            loginUser(syncedUser);
+            return;
+          }
+        } catch (fbErr) {
+          console.warn("Firebase email auth fallback:", fbErr);
+          if (fbErr && (fbErr.code === "auth/wrong-password" || fbErr.code === "auth/invalid-credential")) {
+            showToast(tr("தவறான Password! மீண்டும் முயற்சிக்கவும்.", "Incorrect Password! Please try again."));
+            return;
+          }
+        }
+      }
 
       const db = getUsersDb();
       if (authMode === "signup") {
@@ -2336,6 +2381,7 @@
         db[currentUser.id].isPro = true;
         saveUsersDb(db);
       }
+      pushCustomerCloudData(currentUser, appState, true);
       closeProUpgradeModal();
       renderAll();
       showToast(tr("👑 Nidhi AI Pro (₹49/mo) Activated! அனைத்து வசதிகளும் திறக்கப்பட்டன!", "👑 Nidhi AI Pro (₹49/mo) Activated! All features unlocked!"));
@@ -2481,37 +2527,38 @@
       const compulsoryNeeded = curCompList.reduce(
         (s, c) => s + Math.max(0, (Number(c.required) || 0) - (Number(c.covered) || 0)),
         0
+    document.getElementById("deleteAccountDataBtn").onclick = () => {
+      if (!currentUser) return;
+      const uid = currentUser.id;
+      openModal(
+        tr("🗑️ கணக்கு & தரவுகளை நிரந்தரமாக அழிக்கவா?", "🗑️ Delete Account & All Data?"),
+        `<div class="bg-red-500/15 border border-red-500/40 rounded-xl p-3 text-xs text-red-300 space-y-1">
+          <div class="font-black">${tr("நிரந்தரமாக கணக்கு & தரவுகளை அழிக்கவா?", "Permanently delete account & all records?")}</div>
+          <p class="text-[11px]">${tr("இந்தச் செயலைத் திரும்பப் பெற முடியாது. உங்கள் அனைத்து வரவு-செலவு, இலக்குகள் மற்றும் கணக்குத் தரவுகள் நிரந்தரமாக அழிக்கப்படும்.", "This action cannot be undone. All your financial records, goals, and account profile will be permanently erased.")}</p>
+        </div>`,
+        async () => {
+          if (fbReady && fbDb) {
+            try {
+              await getCustomerDocRef(uid)?.delete();
+            } catch (e) {}
+          }
+          if (fbReady && fbAuth && fbAuth.currentUser) {
+            try {
+              await fbAuth.currentUser.delete();
+            } catch (e) {}
+          }
+          localStorage.removeItem(getUserStorageKey(uid));
+          const db = getUsersDb();
+          delete db[uid];
+          saveUsersDb(db);
+          closeModal();
+          closeProfileModal();
+          logoutUser();
+          showToast(tr("கணக்கு & அனைத்துத் தரவுகளும் அழிக்கப்பட்டன ✓", "Account & All Financial Data Permanently Deleted ✓"));
+        }
       );
-
-      const ov = appState.manualOverview || {};
-      const dispInc = ov.enabled ? Number(ov.income) || 0 : yearIncome;
-      const dispExp = ov.enabled ? Number(ov.expense) || 0 : yearExpense;
-      const dispInv = ov.enabled ? Number(ov.invest) || 0 : totalInvestAll;
-      const dispDebt = ov.enabled ? Number(ov.debt) || 0 : totalDebtRem;
-      const dispSavings = totalGoalSavings + Math.max(0, yearHand);
-      const dispBal = ov.enabled ? Number(ov.balance) || 0 : yearIncome - yearExpense;
-
-      return {
-        monthIncome,
-        monthExpense,
-        monthInvest,
-        monthHand,
-        yearIncome,
-        yearExpense,
-        yearInvest,
-        yearHand,
-        totalDebtRem,
-        totalInvestAll,
-        totalGoalSavings,
-        shortNeeded,
-        compulsoryNeeded,
-        dispInc,
-        dispExp,
-        dispInv,
-        dispDebt,
-        dispSavings,
-        dispBal
-      };
+      document.getElementById("modalSaveBtn").textContent = "Delete Forever";
+    };
     }
 
     // =========================================================================
@@ -3829,6 +3876,7 @@
         document.getElementById("profileAccountName").textContent = currentUser.name;
         document.getElementById("profileAccountEmail").textContent = currentUser.email;
         document.getElementById("editCustomerNameInput").value = currentUser.name;
+        setCloudSyncStatus(cloudSyncStatus);
         const mAvatar = document.getElementById("modalProfileAvatar");
         if (appState.avatarDataUrl) {
           mAvatar.innerHTML = `<img src="${appState.avatarDataUrl}" alt="User" class="w-full h-full object-cover" />`;
@@ -3897,6 +3945,7 @@
         db[currentUser.id].name = newName;
         saveUsersDb(db);
       }
+      pushCustomerCloudData(currentUser, appState, true);
       document.getElementById("profileAccountName").textContent = newName;
       if (!appState.avatarDataUrl) {
         document.getElementById("modalProfileAvatar").textContent = newName.charAt(0).toUpperCase();
@@ -3917,6 +3966,7 @@
           db[currentUser.id].isPro = false;
           saveUsersDb(db);
         }
+        pushCustomerCloudData(currentUser, appState, true);
         closeProfileModal();
         renderAll();
         showToast(tr("Free Plan-க்கு மாற்றப்பட்டது.", "Switched to Free Plan."));
